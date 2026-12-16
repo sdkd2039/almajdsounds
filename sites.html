@@ -41,6 +41,7 @@ main{width:100%;max-width:620px;margin:0 auto;padding:18px 16px 28px;display:fle
 .site .head{display:flex;gap:14px;align-items:flex-start}
 /* اسحب للزيارة — بأسلوب "اسحب لفتح القفل" في آيباد القديم */
 .slide,.slide *{-webkit-touch-callout:none;-webkit-user-drag:none}
+.slide,.slide *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
 .slide{position:relative;height:56px;border-radius:999px;background:color-mix(in srgb,var(--c) 12%,var(--bg));border:1px solid color-mix(in srgb,var(--c) 25%,var(--line));overflow:clip;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;direction:ltr;outline:none}
 .slide:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 45%,transparent)}
 .slide .fill{position:absolute;inset:0 auto 0 0;width:calc(var(--x,0px) + 56px);background:color-mix(in srgb,var(--c) 30%,transparent);border-radius:999px}
@@ -88,6 +89,7 @@ footer{text-align:center;color:var(--muted);font-size:.78rem;padding:0 16px max(
 <script>
 // اسحب لليمين لزيارة الموقع
 document.querySelectorAll('.slide').forEach(sl=>{
+  sl.addEventListener('contextmenu',e=>e.preventDefault());
   const knob=sl.querySelector('.knob'); let x0=0,x=0,drag=false;
   const max=()=>sl.clientWidth-56;
   const set=v=>{x=Math.max(0,Math.min(max(),v));sl.style.setProperty('--x',x+'px');sl.style.setProperty('--p',(x/max()).toFixed(3))};
