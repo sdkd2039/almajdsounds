@@ -239,7 +239,7 @@ async function loadChannel(ch){
     const res=await fetch(url,{cache:'no-store'}); if(!res.ok)throw new Error(res.status);
     const rows=parseCSV(await res.text());
     for(let i=DATA.length-1;i>=0;i--) if(DATA[i].channel===ch.id) DATA.splice(i,1);
-    const seen={};
+    const seen={},items=[];
     rows.forEach(r=>{
       const [title,chName,type,video,file]=r.map(v=>String(v||'').trim());
       if(!title||norm(title)==='الاسم')return;
@@ -247,8 +247,10 @@ async function loadChannel(ch){
       if(chName&&!CH_ALIASES[ch.id].includes(norm(chName)))return;
       if(!video&&!file)return;
       let id=ch.id+'|'+title; if(seen[id])id+='|'+(++seen[id]); else seen[id]=1;
-      DATA.push({id,title,channel:ch.id,type:catOf(type),video,file});
+      items.push({id,title,channel:ch.id,type:catOf(type),video,file});
     });
+    // الأحدث أولاً: آخر صف في الشيت يظهر أول القائمة
+    DATA.push(...items.reverse());
     loadState[ch.id]='ok';
   }catch(e){loadState[ch.id]='error'}
   if(st.ch===ch.id)renderList();
