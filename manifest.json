@@ -25,5 +25,22 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "id": "./",
+  "scope": "./",
+  "description": "شارات برامج قنوات المجد ومسلسلاتها الكرتونية والأناشيد",
+  "lang": "ar",
+  "dir": "rtl",
+  "shortcuts": [
+    {
+      "name": "مواقع أخرى",
+      "url": "sites.html",
+      "icons": [
+        {
+          "src": "favicon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }
