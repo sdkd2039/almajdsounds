@@ -42,12 +42,12 @@ main{width:100%;max-width:620px;margin:0 auto;padding:18px 16px 28px;display:fle
 /* اسحب للزيارة — بأسلوب "اسحب لفتح القفل" في آيباد القديم */
 .slide,.slide *{-webkit-touch-callout:none;-webkit-user-drag:none}
 .slide,.slide *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
-.slide{position:relative;height:56px;border-radius:999px;background:color-mix(in srgb,var(--c) 12%,var(--bg));border:1px solid color-mix(in srgb,var(--c) 25%,var(--line));overflow:clip;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;direction:ltr;outline:none}
+.slide{position:relative;height:56px;border-radius:999px;background:color-mix(in srgb,var(--c) 12%,var(--bg));border:1px solid color-mix(in srgb,var(--c) 25%,var(--line));overflow:clip;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;outline:none}
 .slide:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 45%,transparent)}
-.slide .fill{position:absolute;inset:0 auto 0 0;width:calc(var(--x,0px) + 56px);background:color-mix(in srgb,var(--c) 30%,transparent);border-radius:999px}
-.slide .hint{position:absolute;inset:0;display:grid;place-items:center;padding-left:52px;font-size:.92rem;direction:rtl;opacity:calc(1 - var(--p,0) * 1.6);
-  background:linear-gradient(90deg,var(--muted) 0%,var(--muted) 40%,var(--text) 50%,var(--muted) 60%,var(--muted) 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 2.6s linear infinite}
-.slide .knob{position:absolute;top:4px;left:4px;width:48px;height:46px;border-radius:999px;background:var(--c);color:#fff;display:grid;place-items:center;box-shadow:0 4px 12px color-mix(in srgb,var(--c) 45%,transparent);transform:translateX(var(--x,0px));cursor:grab}
+.slide .fill{position:absolute;inset:0 0 0 auto;width:calc(var(--x,0px) + 56px);background:color-mix(in srgb,var(--c) 30%,transparent);border-radius:999px}
+.slide .hint{position:absolute;inset:0;display:grid;place-items:center;padding-right:52px;font-size:.92rem;opacity:calc(1 - var(--p,0) * 1.6);
+  background:linear-gradient(90deg,var(--muted) 0%,var(--muted) 40%,var(--text) 50%,var(--muted) 60%,var(--muted) 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 2.6s linear infinite reverse}
+.slide .knob{position:absolute;top:4px;right:4px;width:48px;height:46px;border-radius:999px;background:var(--c);color:#fff;display:grid;place-items:center;box-shadow:0 4px 12px color-mix(in srgb,var(--c) 45%,transparent);transform:translateX(calc(var(--x,0px) * -1));cursor:grab}
 .slide.back .knob,.slide.back .fill{transition:transform .35s cubic-bezier(.2,.8,.2,1),width .35s cubic-bezier(.2,.8,.2,1)}
 .slide.done .knob i::before{content:"\f00c"}
 @keyframes shine{from{background-position:120% 0}to{background-position:-100% 0}}
@@ -67,21 +67,21 @@ footer{text-align:center;color:var(--muted);font-size:.78rem;padding:0 16px max(
     <div class="head"><span class="lg"><img src="drama-logo.png" alt=""></span>
     <span class="tx"><b>شارات دراما المجد</b><span class="dom"><i class="fa-solid fa-globe"></i>almajddrama.giize.com</span>
       <p>أرشيف رقمي تفاعلي يجمع شارات مسلسلات وبرامج شبكة المجد صوتاً وصورةً مع كلمات متزامنة، ودليل للطاقم، وبحث ذكي بالذكاء الاصطناعي.</p></span></div>
-    <div class="slide" role="link" tabindex="0" data-href="https://almajddrama.giize.com/" aria-label="زيارة شارات دراما المجد"><span class="fill"></span><span class="hint">اسحب لزيارة الموقع</span><span class="knob"><i class="fa-solid fa-arrow-right"></i></span></div>
+    <div class="slide" role="link" tabindex="0" data-href="https://almajddrama.giize.com/" aria-label="زيارة شارات دراما المجد"><span class="fill"></span><span class="hint">اسحب لزيارة الموقع</span><span class="knob"><i class="fa-solid fa-arrow-left"></i></span></div>
   </div>
 
   <div class="site" style="--c:#16a34a">
     <div class="head"><span class="lg"><img src="https://file.garden/aoLQp-Z9knG33grX/%D8%B4%D8%B9%D8%A7%D8%B1%D8%A7%D8%AA%20%D8%A7%D9%84%D8%B5%D9%88%D8%B1/numbered256.png" alt="" loading="lazy"></span>
     <span class="tx"><b>معدودات</b><span class="dom"><i class="fa-solid fa-globe"></i>numbered.casacam.net</span>
       <p>تلاوات وأذكار، وعدادات للمناسبات مثل رمضان، ومنشورات نبض العدة، والبث المباشر للحرمين.</p></span></div>
-    <div class="slide" role="link" tabindex="0" data-href="https://numbered.casacam.net/" aria-label="زيارة معدودات"><span class="fill"></span><span class="hint">اسحب لزيارة الموقع</span><span class="knob"><i class="fa-solid fa-arrow-right"></i></span></div>
+    <div class="slide" role="link" tabindex="0" data-href="https://numbered.casacam.net/" aria-label="زيارة معدودات"><span class="fill"></span><span class="hint">اسحب لزيارة الموقع</span><span class="knob"><i class="fa-solid fa-arrow-left"></i></span></div>
   </div>
 
   <div class="site" style="--c:#8b45e8">
     <div class="head"><span class="lg"><img src="https://file.garden/aoLQp-Z9knG33grX/%D8%B4%D8%B9%D8%A7%D8%B1%D8%A7%D8%AA%20%D8%A7%D9%84%D8%B5%D9%88%D8%B1/Vocal%20Gronas%201.png" alt="" loading="lazy"></span>
     <span class="tx"><b>آهات صوتية</b><span class="dom"><i class="fa-solid fa-globe"></i>vocalagroans.ddnsgeek.com</span>
       <p>مكتبة آهات ومؤثرات صوتية بدون موسيقى، تستمع لها مباشرة وتحفظ المفضلة عندك.</p></span></div>
-    <div class="slide" role="link" tabindex="0" data-href="https://vocalagroans.ddnsgeek.com/" aria-label="زيارة آهات صوتية"><span class="fill"></span><span class="hint">اسحب لزيارة الموقع</span><span class="knob"><i class="fa-solid fa-arrow-right"></i></span></div>
+    <div class="slide" role="link" tabindex="0" data-href="https://vocalagroans.ddnsgeek.com/" aria-label="زيارة آهات صوتية"><span class="fill"></span><span class="hint">اسحب لزيارة الموقع</span><span class="knob"><i class="fa-solid fa-arrow-left"></i></span></div>
   </div>
 
 </main>
@@ -95,8 +95,8 @@ document.querySelectorAll('.slide').forEach(sl=>{
   const set=v=>{x=Math.max(0,Math.min(max(),v));sl.style.setProperty('--x',x+'px');sl.style.setProperty('--p',(x/max()).toFixed(3))};
   const open=()=>{sl.classList.add('done');set(max());const w=window.open(sl.dataset.href,'_blank');if(w){try{w.opener=null}catch(e){}setTimeout(reset,900)}else{location.href=sl.dataset.href}};
   const reset=()=>{sl.classList.add('back');sl.classList.remove('done');set(0);setTimeout(()=>sl.classList.remove('back'),380)};
-  sl.addEventListener('pointerdown',e=>{drag=true;x0=e.clientX-x;sl.classList.remove('back');sl.setPointerCapture(e.pointerId)});
-  sl.addEventListener('pointermove',e=>{if(drag)set(e.clientX-x0)});
+  sl.addEventListener('pointerdown',e=>{drag=true;x0=e.clientX+x;sl.classList.remove('back');sl.setPointerCapture(e.pointerId)});
+  sl.addEventListener('pointermove',e=>{if(drag)set(x0-e.clientX)});
   const end=()=>{if(!drag)return;drag=false;x>=max()*0.85?open():reset()};
   sl.addEventListener('pointerup',end);sl.addEventListener('pointercancel',end);
   sl.addEventListener('contextmenu',e=>e.preventDefault());
