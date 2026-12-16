@@ -90,7 +90,7 @@ document.querySelectorAll('.slide').forEach(sl=>{
   const knob=sl.querySelector('.knob'); let x0=0,x=0,drag=false;
   const max=()=>sl.clientWidth-56;
   const set=v=>{x=Math.max(0,Math.min(max(),v));sl.style.setProperty('--x',x+'px');sl.style.setProperty('--p',(x/max()).toFixed(3))};
-  const open=()=>{sl.classList.add('done');set(max());const a=document.createElement('a');a.href=sl.dataset.href;a.target='_blank';a.rel='noopener';a.click();setTimeout(reset,900)};
+  const open=()=>{sl.classList.add('done');set(max());const w=window.open(sl.dataset.href,'_blank');if(w){try{w.opener=null}catch(e){}setTimeout(reset,900)}else{location.href=sl.dataset.href}};
   const reset=()=>{sl.classList.add('back');sl.classList.remove('done');set(0);setTimeout(()=>sl.classList.remove('back'),380)};
   sl.addEventListener('pointerdown',e=>{drag=true;x0=e.clientX-x;sl.classList.remove('back');sl.setPointerCapture(e.pointerId)});
   sl.addEventListener('pointermove',e=>{if(drag)set(e.clientX-x0)});
