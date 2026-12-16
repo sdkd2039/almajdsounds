@@ -40,6 +40,7 @@ main{width:100%;max-width:620px;margin:0 auto;padding:18px 16px 28px;display:fle
 .site{flex-direction:column;align-items:stretch;gap:14px}
 .site .head{display:flex;gap:14px;align-items:flex-start}
 /* اسحب للزيارة — بأسلوب "اسحب لفتح القفل" في آيباد القديم */
+.slide,.slide *{-webkit-touch-callout:none;-webkit-user-drag:none}
 .slide{position:relative;height:56px;border-radius:999px;background:color-mix(in srgb,var(--c) 12%,var(--bg));border:1px solid color-mix(in srgb,var(--c) 25%,var(--line));overflow:clip;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;direction:ltr;outline:none}
 .slide:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 45%,transparent)}
 .slide .fill{position:absolute;inset:0 auto 0 0;width:calc(var(--x,0px) + 56px);background:color-mix(in srgb,var(--c) 30%,transparent);border-radius:999px}
@@ -59,7 +60,7 @@ footer{text-align:center;color:var(--muted);font-size:.78rem;padding:0 16px max(
   <h1>مواقع أخرى</h1>
 </header>
 <main>
-  <p class="intro">مواقع ومشاريع أخرى من نفس المطوّر، تقدر تزورها من هنا.</p>
+  <p class="intro">مشاريع أخرى من نفس المطور</p>
 
   <div class="site" style="--c:#0798ce">
     <div class="head"><span class="lg"><img src="drama-logo.png" alt=""></span>
@@ -96,6 +97,7 @@ document.querySelectorAll('.slide').forEach(sl=>{
   sl.addEventListener('pointermove',e=>{if(drag)set(e.clientX-x0)});
   const end=()=>{if(!drag)return;drag=false;x>=max()*0.85?open():reset()};
   sl.addEventListener('pointerup',end);sl.addEventListener('pointercancel',end);
+  sl.addEventListener('contextmenu',e=>e.preventDefault());
   sl.addEventListener('contextmenu',e=>e.preventDefault());
   sl.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}});
 });
