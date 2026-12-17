@@ -96,6 +96,11 @@
 .mp-mini .pp{background:var(--pc);color:#fff;box-shadow:0 4px 12px color-mix(in srgb,var(--pc) 40%,transparent)}
 .mp-mini .line{height:3px;border-radius:3px;background:color-mix(in srgb,var(--pc) 18%,var(--line));margin:10px 2px 0;overflow:hidden;direction:ltr}
 .mp-mini .line i{display:block;height:100%;width:0;background:var(--pc);border-radius:3px;transition:width .25s linear}
+.mp-art .disc.cover{background:#111;overflow:hidden}
+.mp-art .disc.cover img{width:100%;height:100%;object-fit:cover;border-radius:50%;filter:none}
+.mp-mini .art.cover img{width:100%;height:100%;object-fit:cover}
+.mp-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(2px) brightness(.55)}
+.mp-load{position:absolute;left:0;right:0;top:calc(50% + 36px);text-align:center;color:#fff;font-size:.85rem;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px rgba(0,0,0,.5)}
 .mp-toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);z-index:30;background:#111;color:#fff;padding:9px 16px;border-radius:999px;font-size:.85rem;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
 .mp-toast.show{opacity:1}`;
   document.head.insertAdjacentHTML('beforeend', '<style>' + css + '</style>');
@@ -235,16 +240,92 @@
   function paintFav() { const on = !!(cur && api.isFav(cur)); const b = $('mpFav'); b.classList.toggle('on', on); b.innerHTML = `<i class="fa-${on ? 'solid' : 'regular'} fa-heart"></i>`; }
 
   /* ---------- جلب ملف Drive عبر السكربت ---------- */
-  async function driveBlob(id) {
+  // الملف الصغير يجي كامل، والكبير (الفيديو) يجي على أجزاء تُجلب بالتوازي ثم تُجمع
+  const b64 = s => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+  async function proxyGet(q, ms) {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+    try { return await (await fetch(DRIVE_PROXY + q, { signal: ctl.signal })).json(); }
+    catch (e) { return null; } finally { clearTimeout(t); }
+  }
+  async function driveBlob(id, alive, onProg) {
     if (!DRIVE_PROXY) return null;
-    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 25000);
+    const base = '?sound=' + encodeURIComponent(id);
+    const r = await proxyGet(base, 90000);
+    if (!r || !r.ok) return null;
+    if (r.data) return new Blob([b64(r.data)], { type: r.mime || 'application/octet-stream' });
+    if (!r.size || !r.chunk) return null;
+    const n = Math.ceil(r.size / r.chunk), parts = new Array(n);
+    let next = 0, done = 0, failed = false;
+    onProg && onProg(0);
+    const worker = async () => {
+      while (!failed && next < n && alive()) {
+        const i = next++, s = i * r.chunk, e = Math.min(r.size, s + r.chunk) - 1;
+        let x = null;
+        for (let tries = 0; tries < 3 && !x && alive(); tries++) { x = await proxyGet(`${base}&start=${s}&end=${e}`, 120000); if (!x || !x.ok || !x.data) x = null; }
+        if (!x) { failed = true; return; }
+        parts[i] = b64(x.data); done++; onProg && onProg(done / n);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, n) }, worker));
+    if (failed || !alive() || done < n) return null;
+    return new Blob(parts, { type: r.mime || 'application/octet-stream' });
+  }
+
+  /* ---------- صورة الغلاف (مثل تيليجرام ومشغل الجوال) ---------- */
+  // الأولوية: غلاف مضمّن في ملف MP3 ← صورة يوتيوب ← الصورة المصغرة من Drive ← شعار القناة
+  const noThumb = new Set();   // صور ما لها نسخة (ملفات صوت بدون صورة) حتى ما نعيد طلبها
+  function thumbOf(item) {
+    if (!item) return '';
+    if (item.cover) return item.cover;
+    const y = ytId(item.video), d = driveId(item.file);
+    const u = y ? 'https://i.ytimg.com/vi/' + y + '/hqdefault.jpg' : d ? 'https://drive.google.com/thumbnail?id=' + d + '&sz=w400' : '';
+    return noThumb.has(u) ? '' : u;
+  }
+  // قراءة صورة الغلاف المضمّنة في ملف MP3 (ID3v2 APIC)
+  async function id3Cover(blob) {
     try {
-      const r = await (await fetch(DRIVE_PROXY + '?sound=' + encodeURIComponent(id), { signal: ctl.signal })).json();
-      if (!r || !r.ok || !r.data) return null;
-      const bin = atob(r.data), bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new Blob([bytes], { type: r.mime || 'application/octet-stream' });
-    } catch (e) { return null; } finally { clearTimeout(t); }
+      const h = new Uint8Array(await blob.slice(0, 10).arrayBuffer());
+      if (h[0] !== 0x49 || h[1] !== 0x44 || h[2] !== 0x33 || h[3] < 3) return null;
+      const ver = h[3], ss = (a, i) => (a[i] & 127) << 21 | (a[i + 1] & 127) << 14 | (a[i + 2] & 127) << 7 | (a[i + 3] & 127);
+      const be = (a, i) => ((a[i] << 24) >>> 0) + (a[i + 1] << 16) + (a[i + 2] << 8) + a[i + 3];
+      const b = new Uint8Array(await blob.slice(10, 10 + ss(h, 6)).arrayBuffer());
+      let p = 0;
+      if (h[5] & 0x40) p = ver === 4 ? ss(b, 0) : be(b, 0) + 4;
+      while (p + 10 <= b.length) {
+        const id = String.fromCharCode(b[p], b[p + 1], b[p + 2], b[p + 3]);
+        if (!/^[A-Z0-9]{4}$/.test(id)) break;
+        const size = ver === 4 ? ss(b, p + 4) : be(b, p + 4), s = p + 10, end = Math.min(b.length, s + size);
+        if (id === 'APIC') {
+          const enc = b[s]; let q = s + 1;
+          let z = b.indexOf(0, q); if (z < 0) return null;
+          let mime = new TextDecoder().decode(b.subarray(q, z)).toLowerCase() || 'image/jpeg';
+          if (!mime.includes('/')) mime = 'image/' + (mime === 'jpg' ? 'jpeg' : mime);
+          q = z + 2; // نهاية نوع الملف + نوع الصورة
+          if (enc === 1 || enc === 2) { while (q + 1 < end && (b[q] || b[q + 1])) q += 2; q += 2; } else { while (q < end && b[q]) q++; q++; }
+          return q < end ? new Blob([b.slice(q, end)], { type: mime }) : null;
+        }
+        p = s + size;
+      }
+    } catch (e) {}
+    return null;
+  }
+  // يضع الصورة في القرص والمشغل المصغّر، ويرجع لشعار القناة إذا ما فيه صورة
+  function paintArt() {
+    const t = thumbOf(cur), logo = (curCh && curCh.logo) || '';
+    const set = (img, holder) => {
+      if (!img) return;
+      img.onerror = () => { img.onerror = null; if (t) noThumb.add(t); holder && holder.classList.remove('cover'); if (logo) { img.src = logo; img.hidden = false; } else img.hidden = true; };
+      holder && holder.classList.toggle('cover', !!t);
+      img.hidden = !(t || logo); img.src = t || logo;
+    };
+    set($('mpMiniArt'), $('mpMiniArt').parentNode);
+    const disc = screen.querySelector('.disc');
+    if (disc) {
+      let img = disc.querySelector('img'); if (!img) { img = document.createElement('img'); img.alt = ''; disc.appendChild(img); }
+      set(img, disc);
+      const glow = screen.querySelector('.glow'); if (glow) glow.style.backgroundImage = (t || logo) ? `url("${t || logo}")` : '';
+    }
+    mediaSession();
   }
 
   /* ---------- واجهة التحكم ---------- */
@@ -271,9 +352,11 @@
   function mediaSession() {
     if (!('mediaSession' in navigator) || !cur) return;
     try {
+      const art = [], t = thumbOf(cur);
+      if (t) art.push({ src: new URL(t, location.href).href, sizes: '512x512' });
+      if (curCh && curCh.logo) art.push({ src: new URL(curCh.logo, location.href).href, sizes: '512x512' });
       navigator.mediaSession.metadata = new MediaMetadata({
-        title: cur.title || '', artist: (curCh && curCh.name) || 'صوتيات المجد', album: 'صوتيات المجد',
-        artwork: curCh && curCh.logo ? [{ src: new URL(curCh.logo, location.href).href, sizes: '512x512' }] : []
+        title: cur.title || '', artist: (curCh && curCh.name) || 'صوتيات المجد', album: 'صوتيات المجد', artwork: art
       });
       const h = { play: () => media && media.play(), pause: () => media && media.pause(), seekbackward: () => seekBy(-10), seekforward: () => seekBy(10),
         seekto: e => { if (media && e.seekTime != null) media.currentTime = e.seekTime; } };
@@ -289,10 +372,10 @@
       <div class="mp-big"><i class="fa-solid fa-play"></i></div><div class="mp-spin"></div>
       <div class="mp-flash l"></div><div class="mp-flash r"></div>
       <div class="mp-corner"><button id="mpMute" aria-label="كتم الصوت"><i class="fa-solid fa-volume-high"></i></button>${kind !== 'audio' ? '<button id="mpFull" aria-label="ملء الشاشة"><i class="fa-solid fa-expand"></i></button>' : ''}</div>`;
-    if (!(curCh && curCh.logo)) screen.querySelector('.disc img').remove();
-    if (curCh && curCh.logo) { screen.querySelector('.disc img').src = curCh.logo; screen.querySelector('.glow').style.backgroundImage = `url("${curCh.logo}")`; }
+    paintArt();
 
     media = screen.querySelector('video');
+    const poster = thumbOf(cur); if (poster && kind !== 'audio') media.poster = poster;
     media.src = src;
     media.playbackRate = rates[rateIdx]; media.loop = $('mpLoop').classList.contains('on');
     ctrl.hidden = false;
@@ -364,14 +447,22 @@
     setButtons(known || 'audio');
     if (dId) {
       // Drive لا يسمح بالتشغيل المباشر: نجلب الملف عبر السكربت، وإن تعذر نعرض مشغّل Drive
-      screen.className = 'mp-screen loading audio paused'; screen.innerHTML = '<div class="mp-spin"></div>'; ctrl.hidden = true;
-      const blob = await driveBlob(dId);
+      screen.className = 'mp-screen loading audio paused'; ctrl.hidden = true;
+      const th = thumbOf(item);
+      screen.innerHTML = (th ? `<img class="mp-poster" src="${th}" alt="" onerror="MajdPlayer.noThumb(this)">` : '') + '<div class="mp-spin"></div><div class="mp-load" id="mpLoad"></div>';
+      const blob = await driveBlob(dId, () => tk === token, p => { const el = $('mpLoad'); if (el && tk === token) el.textContent = 'جاري التحميل ' + Math.round(p * 100) + '%'; });
       if (tk !== token) return;
       if (blob) {
         blobUrl = URL.createObjectURL(blob);
         const k = /^video\//.test(blob.type) ? 'video' : /^audio\//.test(blob.type) ? 'audio' : null;
         setButtons(k || 'audio');
         attach(blobUrl, k || 'video');
+        if (k !== 'video' && !item.cover) id3Cover(blob).then(c => {
+          if (!c || item.cover) return;
+          item.cover = URL.createObjectURL(c);   // يبقى محفوظ للقائمة طول الجلسة
+          if (cur === item) paintArt();
+          api.onChange && api.onChange(cur);
+        });
       } else {
         showFrame(`<iframe src="https://drive.google.com/file/d/${dId}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe>`);
         setButtons('unknown');
@@ -450,8 +541,8 @@
       $('mpSub').textContent = (ch && ch.name) || '';
       $('mpMiniTitle').textContent = item.title || '';
       $('mpMiniSub').textContent = (ch && ch.name) || '';
-      $('mpMiniArt').src = (ch && ch.logo) || ''; $('mpMiniArt').hidden = !(ch && ch.logo);
       render(item, ch);
+      paintArt();
       paintFav();
     }
     sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); mini.classList.remove('show');
@@ -471,6 +562,8 @@
   api.toast = toast;
   api.ytId = ytId;
   api.kindOf = kindOf;
+  api.thumb = thumbOf;
+  api.noThumb = img => { noThumb.add(img.getAttribute('src')); img.parentNode && img.parentNode.classList.remove('th'); img.remove(); };
   api.refreshFav = paintFav;
 
   $('mpMin').onclick = api.minimize;
