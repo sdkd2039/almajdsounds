@@ -279,7 +279,47 @@
     if (item.cover) return item.cover;
     const y = ytId(item.video), d = driveId(item.file);
     const u = y ? 'https://i.ytimg.com/vi/' + y + '/hqdefault.jpg' : d ? 'https://drive.google.com/thumbnail?id=' + d + '&sz=w400' : '';
-    return noThumb.has(u) ? '' : u;
+    if (u) return noThumb.has(u) ? '' : u;
+    const dv = directVideo(item), f = dv && frames.get(dv);
+    return typeof f === 'string' && f !== 'raw' ? f : '';
+  }
+  // فيديو برابط مباشر (Catbox، File Garden، أي موقع): نأخذ لقطة من الفيديو نفسه
+  const frames = new Map();   // الرابط ← صورة (dataURL) | 'raw' (الموقع ما يسمح بنسخ اللقطة، نعرض الفيديو نفسه) | Promise
+  function directVideo(item) {
+    const f = item && item.file;
+    if (!f || ytId(item.video) || driveId(f) || kindOf(f) === 'audio') return '';
+    return kindOf(f) === 'video' || !/\.[a-z0-9]{2,4}(?:[?#]|$)/i.test(f.split('/').pop()) ? f : '';
+  }
+  const frameQueue = []; let frameBusy = 0;
+  function frameNext() {
+    if (frameBusy >= 2 || !frameQueue.length) return;
+    frameBusy++;
+    const [url, done] = frameQueue.shift();
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
+    let fin = false;
+    const end = r => {
+      if (fin) return; fin = true; clearTimeout(t);
+      v.removeAttribute('src'); try { v.load(); } catch (e) {}
+      frames.set(url, r); done(r); frameBusy--; frameNext();
+    };
+    const t = setTimeout(() => end('raw'), 15000);
+    v.onerror = () => end('raw');
+    v.onloadedmetadata = () => { if (!v.videoWidth) { end(null); return; } v.currentTime = Math.min(1.5, (v.duration || 3) / 3); };
+    v.onseeked = () => {
+      try {
+        const w = 320, h = Math.round(w * v.videoHeight / v.videoWidth) || 180, c = document.createElement('canvas');
+        c.width = w; c.height = h; c.getContext('2d').drawImage(v, 0, 0, w, h);
+        end(c.toDataURL('image/jpeg', .75));
+      } catch (e) { end('raw'); }
+    };
+    v.src = url;
+  }
+  function grabFrame(url) {
+    const f = frames.get(url);
+    if (f !== undefined) return f instanceof Promise ? f : Promise.resolve(f);
+    const p = new Promise(done => { frameQueue.push([url, done]); frameNext(); });
+    frames.set(url, p); return p;
   }
   // قراءة صورة الغلاف المضمّنة في ملف MP3 (ID3v2 APIC)
   async function id3Cover(blob) {
@@ -563,6 +603,9 @@
   api.ytId = ytId;
   api.kindOf = kindOf;
   api.thumb = thumbOf;
+  api.canFrame = item => !!directVideo(item) && !frames.has(directVideo(item));
+  api.frame = item => { const dv = directVideo(item); return dv ? grabFrame(dv) : Promise.resolve(null); };
+  api.rawFrame = item => { const dv = directVideo(item); return dv && frames.get(dv) === 'raw' ? dv : ''; };
   api.noThumb = img => { noThumb.add(img.getAttribute('src')); img.parentNode && img.parentNode.classList.remove('th'); img.remove(); };
   api.refreshFav = paintFav;
 
