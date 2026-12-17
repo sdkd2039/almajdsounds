@@ -105,7 +105,10 @@ footer{margin-top:28px;padding:20px 0 10px;border-top:1px solid var(--line);text
 .list{display:grid;gap:8px}
 .item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);cursor:pointer}
 .item.now{border-color:var(--c)}
-.item .pl{flex:none;width:46px;height:46px;border-radius:50%;background:var(--c);color:#fff;font-size:1rem}
+.item .pl{flex:none;position:relative;width:52px;height:52px;border-radius:50%;background:var(--c);color:#fff;font-size:1rem;overflow:hidden;display:grid;place-items:center}
+.item .pl img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.item .pl.th::after{content:'';position:absolute;inset:0;border-radius:50%;background:rgba(0,0,0,.32);box-shadow:inset 0 0 0 2px var(--c)}
+.item .pl i{position:relative;z-index:1;text-shadow:0 1px 4px rgba(0,0,0,.4)}
 .item .info{flex:1}
 .item b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item small{color:var(--muted);font-size:.78rem}
@@ -211,7 +214,7 @@ footer{margin-top:28px;padding:20px 0 10px;border-top:1px solid var(--line);text
     </div>
   </div>
 </div>
-<script src="player.js?v=14"></script>
+<script src="player.js?v=15"></script>
 
 <script>
 {
@@ -304,7 +307,7 @@ function renderList(){
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.view===st.view));
   $('#list').innerHTML=rows.length?rows.map(d=>{const on=favs.has(d.id);return `
     <div class="item ${P.current()===d?'now':''}" data-open="${d.id}">
-      <button class="pl" aria-label="تشغيل"><i class="fa-solid fa-${P.current()===d&&P.isPlaying()?'chart-simple':'play'}"></i></button>
+      <button class="pl ${P.thumb(d)?'th':''}" aria-label="تشغيل">${P.thumb(d)?`<img src="${esc(P.thumb(d))}" alt="" loading="lazy" onerror="MajdPlayer.noThumb(this)">`:''}<i class="fa-solid fa-${P.current()===d&&P.isPlaying()?'chart-simple':'play'}"></i></button>
       <div class="info"><b>${esc(d.title)}</b><small>${esc(d.type)}</small></div>
       <button class="hr ${on?'on':''}" data-fav="${d.id}" aria-label="المفضلة"><i class="fa-${on?'solid':'regular'} fa-heart"></i></button>
     </div>`}).join('')
