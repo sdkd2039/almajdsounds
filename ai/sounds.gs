@@ -1,25 +1,6 @@
-// صوتيات المجد: يشغّل ملفات Google Drive داخل مشغل الموقع.
-// مشروع مستقل مربوط بجدول «صوتيات المجد» ومنشور كتطبيق ويب (أي شخص).
-// يرجع فقط ملفات الصوت والفيديو المشاركة لأي شخص لديه الرابط، ولا يلمس أي ملف خاص.
+// صوتيات المجد: يشغّل ملفات Google Drive داخل مشغل الموقع، ويطلع قائمة ملفات مجلد جاهزة للنسخ في الجدول.
 var SD_MAX = 30 * 1024 * 1024;
-
-function doGet(e) {
-  var id = e && e.parameter && e.parameter.sound ? String(e.parameter.sound) : "";
-  if (!id) return sdReply_({ ok: true, service: "almajd-sounds" });
-  if (!/^[\w-]{20,80}$/.test(id)) return sdReply_({ ok: false });
-  try {
-    var file = DriveApp.getFileById(id);
-    var access = file.getSharingAccess();
-    if (access !== DriveApp.Access.ANYONE_WITH_LINK && access !== DriveApp.Access.ANYONE) return sdReply_({ ok: false, error: "private" });
-    var mime = file.getMimeType();
-    if (!/^(audio|video)\//.test(mime)) return sdReply_({ ok: false, error: "type" });
-    if (file.getSize() > SD_MAX) return sdReply_({ ok: false, error: "size" });
-    return sdReply_({ ok: true, mime: mime, name: file.getName(), data: Utilities.base64Encode(file.getBlob().getBytes()) });
-  } catch (err) {
-    return sdReply_({ ok: false });
-  }
-}
-
-function sdReply_(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
-}
+function doGet(e) { var p = (e && e.parameter) || {}; if (p.list) return sdList_(p); var id = p.sound ? String(p.sound) : ""; if (!id) return sdReply_({ ok: true, service: "almajd-sounds" }); if (!/^[\w-]{20,80}$/.test(id)) return sdReply_({ ok: false }); try { var file = DriveApp.getFileById(id); var access = file.getSharingAccess(); if (access !== DriveApp.Access.ANYONE_WITH_LINK && access !== DriveApp.Access.ANYONE) return sdReply_({ ok: false, error: "private" }); var mime = file.getMimeType(); if (!/^(audio|video)\//.test(mime)) return sdReply_({ ok: false, error: "type" }); if (file.getSize() > SD_MAX) return sdReply_({ ok: false, error: "size" }); return sdReply_({ ok: true, mime: mime, name: file.getName(), data: Utilities.base64Encode(file.getBlob().getBytes()) }); } catch (err) { return sdReply_({ ok: false }); } }
+function sdList_(p) { var id = String(p.list); if (!/^[\w-]{20,80}$/.test(id)) return sdText_("رابط المجلد غير صحيح"); try { var folder = DriveApp.getFolderById(id); var acc = folder.getSharingAccess(); if (acc !== DriveApp.Access.ANYONE_WITH_LINK && acc !== DriveApp.Access.ANYONE) return sdText_("المجلد خاص"); var ch = String(p.channel || ""), cat = String(p.cat || ""), rows = [], it = folder.getFiles(); while (it.hasNext()) { var f = it.next(); if (!/^(audio|video)\//.test(f.getMimeType())) continue; var name = f.getName().replace(/\.[a-z0-9]{2,4}$/i, "").replace(/[\t\r\n]+/g, " ").trim(); rows.push([name, ch, cat, "", "https://drive.google.com/file/d/" + f.getId() + "/view"]); } rows.sort(function (a, b) { return a[0].localeCompare(b[0], "ar"); }); return sdText_(rows.map(function (r) { return r.join("\t"); }).join("\n")); } catch (err) { return sdText_("تعذر فتح المجلد"); } }
+function sdText_(s) { return ContentService.createTextOutput(s).setMimeType(ContentService.MimeType.TEXT); }
+function sdReply_(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }

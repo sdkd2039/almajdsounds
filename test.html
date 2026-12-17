@@ -151,6 +151,7 @@ const item=()=>({title:$('#fTitle').value.trim()||'شارة تجريبية',chan
 $('#tryBtn').onclick=()=>{const it=item();if(!it.video&&!it.file){P.toast('أدخل رابطًا واحدًا على الأقل');return}P.open(it,ch())};
 $('#addBtn').onclick=()=>{
   const it=item();if(!$('#fTitle').value.trim()){P.toast('اكتب اسم الشارة أولًا');$('#fTitle').focus();return}
+  if(!it.video&&!it.file){P.toast('أدخل رابط يوتيوب أو رابط الملف أولًا');$('#fVideo').focus();return}
   rows.push(it);store.set('sounds-test-rows2',rows);renderRows();
   ['#fTitle','#fVideo','#fFile'].forEach(s=>$(s).value='');['#hVideo','#hFile'].forEach(s=>{$(s).textContent=''});
   P.toast('أُضيفت — '+rows.length+' صف');

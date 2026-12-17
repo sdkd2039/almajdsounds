@@ -352,21 +352,27 @@ P.onChange=()=>renderList();
 function toggleFav(id){favs.has(id)?favs.delete(id):favs.add(id);store.set('sounds-favs',[...favs]);P.refreshFav();renderList();P.toast(favs.has(id)?'أُضيفت إلى المفضلة':'أُزيلت من المفضلة')}
 
 /* الأحداث */
-addEventListener('hashchange',()=>{const h=location.hash.slice(1);h?openCh(h):showHome()});
+/* التنقل بدون # في الرابط: ?ch=القناة */
+const curCh=()=>new URLSearchParams(location.search).get('ch')||'';
+const route=()=>{const h=curCh();h?openCh(h):showHome()};
+function go(id){const u=id?location.pathname+'?ch='+encodeURIComponent(id):location.pathname;if(u!==location.pathname+location.search)history.pushState({inApp:true},'',u);route()}
+addEventListener('popstate',route);
 document.addEventListener('click',e=>{
   if(e.target.closest('[data-settings]')){openSettings();return}
-  const t=e.target.closest('[data-ch]');if(t){location.hash=t.dataset.ch;return}
+  const t=e.target.closest('[data-ch]');if(t){go(t.dataset.ch);return}
   const v=e.target.closest('[data-view]');if(v){st.view=v.dataset.view;renderList();return}
   if(e.target.closest('[data-retry]')){loadChannel(chOf(st.ch));renderList();return}
   const k=e.target.closest('[data-cat]');if(k){st.cat=k.dataset.cat;renderList();return}
   const f=e.target.closest('[data-fav]');if(f){toggleFav(f.dataset.fav);return}
   const o=e.target.closest('[data-open]');if(o){const d=DATA.find(x=>x.id===o.dataset.open);P.open(d,chOf(d.channel));return}
 });
-$('#back').onclick=()=>{location.hash=''};
+$('#back').onclick=()=>{history.state&&history.state.inApp?history.back():go('')};
 $('#q').addEventListener('input',e=>{st.q=e.target.value;renderList()});
 
 loadAll();
-if(location.hash.slice(1))openCh(location.hash.slice(1));
+// تحويل الروابط القديمة (#قناة) إلى الشكل الجديد بدون #
+if(location.hash){const h=location.hash.slice(1);history.replaceState(null,'',h?location.pathname+'?ch='+encodeURIComponent(h):location.pathname+location.search)}
+if(curCh())openCh(curCh());
 }
 </script>
 </body>
