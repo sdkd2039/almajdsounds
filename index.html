@@ -215,7 +215,8 @@ footer{margin-top:28px;padding:20px 0 10px;border-top:1px solid var(--line);text
 .tm-hero h3{font-size:1.45rem;line-height:1.5;margin-top:10px}
 .tm-hero h3 em{font-style:normal;background:linear-gradient(90deg,#86efac,#5eead4,#7dd3fc,#86efac);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:tmShine 5s linear infinite}
 @keyframes tmShine{to{background-position:200% center}}
-.tm-hero p{color:rgba(255,255,255,.75);font-size:.84rem;line-height:1.8;margin-top:6px}
+.tm-hero p{color:rgba(255,255,255,.82);font-size:.9rem;line-height:1.9;margin-top:6px}
+.tm-hero p span{display:inline-block;margin-top:6px;padding:4px 14px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);font-size:.8rem;color:#d1fae5}
 .tm-list{display:grid;gap:12px}
 @media(min-width:520px){.tm-list{grid-template-columns:1fr 1fr}.tm-list .tm-card:only-child{grid-column:1/-1}}
 .tm-card{--h:#f2711c;position:relative;overflow:hidden;isolation:isolate;padding:16px;border-radius:22px;background:var(--panel);border:1px solid color-mix(in srgb,var(--h) 30%,var(--line));
@@ -281,7 +282,7 @@ footer{margin-top:28px;padding:20px 0 10px;border-top:1px solid var(--line);text
         <div class="tm-stack" id="teamStack" aria-hidden="true"></div>
         <span class="tm-badge"><i class="fa-solid fa-heart"></i> صُنع بحب لجمهور المجد</span>
         <h3>الأيادي خلف <em>صوتيات المجد</em></h3>
-        <p>تواصل مباشرة مع اللي يشتغلون على الموقع: اقتراح، طلب شارة، أو إبلاغ عن خلل</p>
+        <p>تواصل مع فريق الموقع مباشرةً:<br><span>اقتراح، طلب الشارة، إبلاغ عن خلل</span></p>
       </div>
       <div class="tm-list" id="teamList"></div>
     </div>
@@ -327,7 +328,7 @@ footer{margin-top:28px;padding:20px 0 10px;border-top:1px solid var(--line);text
     </div>
   </div>
 </div>
-<script src="player.js?v=19"></script>
+<script src="player.js?v=20"></script>
 
 <script>
 {
@@ -339,7 +340,7 @@ const CHANNELS=[
   {id:'basma', sheet:'بسمة',    name:'بسمة',      c:'#2f8fe8', icon:'fa-face-smile',logo:'logos/basma.webp?v=3'},
   {id:'rawda', sheet:'روضة',    name:'روضة',      c:'#ec5fa0', icon:'fa-seedling',  logo:'logos/rawda.webp?v=3'},
   {id:'taghareed', sheet:'تغاريد',name:'تغاريد',    c:'#8b45e8', icon:'fa-dove',      logo:'logos/taghareed.webp?v=3'},
-  {id:'dal', sheet:'راديو دال',      name:'راديو دال', c:'#e8364f', icon:'fa-radio',     logo:'logos/dal.webp?v=3'}
+  {id:'dal', sheet:'راديو دال',      name:'راديو دال', c:'#e8364f', icon:'fa-radio',     logo:'logos/dal.webp?v=3', art:'logos/dal-art.webp?v=1'}
 ];
 // الفئات الثلاث
 const CATS=['برامج','كرتون','أناشيد'];
@@ -568,25 +569,55 @@ function parseTeam(rows){
   return team;
 }
 const initial=n=>(String(n).trim().replace(/^(ال)/,'').match(/[\p{L}\p{N}]/u)||['?'])[0];
-// الصورة: رابط صورة من الجدول، وإلا صورة الحساب من أول منصة تواصل (ثم التي بعدها)، وإلا أول حرف من الاسم
-const UNAV={'تليجرام':'telegram','إنستغرام':'instagram','إكس':'x','تيك توك':'tiktok','يوتيوب':'youtube','GitHub':'github','البريد':'email'};
-function photosOf(t){
-  const out=t.photo?[t.photo]:[];
-  (t.links||[]).forEach(l=>{const sv=UNAV[l.p.n],h=String(l.h||'').replace(/^@/,'');if(sv&&h&&!/^[\d+]+$/.test(h))out.push(`https://unavatar.io/${sv}/${encodeURIComponent(h)}?fallback=false`)});
-  return out;
+// الصورة: رابط صورة من الجدول، وإلا صورة الحساب من منصات التواصل بالترتيب (كل المنصات)، وإلا أول حرف من الاسم.
+// الجلب يتم عبر سكربت قوقل (sounds.gs ← ?avatar=) لأن إنستغرام وغيره يمنعون عرض صورهم مباشرة، ثم unavatar.io احتياطًا.
+const AV_SVC={'تليجرام':'telegram','إنستغرام':'instagram','إكس':'x','تيك توك':'tiktok','يوتيوب':'youtube','سناب شات':'snapchat','فيسبوك':'facebook','ثريدز':'threads','GitHub':'github','البريد':'email'};
+const UNAV_OK=new Set(['telegram','instagram','x','tiktok','youtube','github','email']);
+const avCache=store.get('sounds-avatars',{});   // المفتاح ← {u: الصورة, t: الوقت}
+const AV_TTL=3*864e5;
+const avKey=t=>t.name+'|'+(t.links||[]).map(l=>l.url).join(',');
+function avatarOf(t){const c=avCache[avKey(t)];return t.photo||(c&&c.u)||''}
+const probe=url=>new Promise(ok=>{const i=new Image();i.referrerPolicy='no-referrer';i.onload=()=>ok(i.naturalWidth>1?url:'');i.onerror=()=>ok('');i.src=url;setTimeout(()=>ok(''),9000)});
+async function viaScript(svc,h){
+  const base=P&&P.proxy; if(!base)return '';
+  try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),15000);
+    const r=await (await fetch(base+'?avatar='+svc+'&u='+encodeURIComponent(h),{signal:ctl.signal})).json();clearTimeout(tm);
+    return r&&r.ok&&/^data:image\//.test(r.data||'')?r.data:'';}catch(e){return ''}
 }
-window.teamImgErr=img=>{const rest=(img.dataset.alt||'').split(' ').filter(Boolean);if(rest.length){img.dataset.alt=rest.slice(1).join(' ');img.src=rest[0]}else img.replaceWith(document.createTextNode(img.dataset.ini||'?'))};
-const face=t=>{const ph=photosOf(t);return ph.length?`<img src="${esc(ph[0])}" data-alt="${esc(ph.slice(1).join(' '))}" data-ini="${esc(initial(t.name))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="teamImgErr(this)">`:esc(initial(t.name))};
+async function resolveAvatar(t){
+  if(t.photo)return t.photo;
+  const k=avKey(t),c=avCache[k];if(c&&Date.now()-c.t<AV_TTL)return c.u;
+  let u='';
+  for(const l of t.links||[]){
+    const svc=AV_SVC[l.p.n],h=String(l.h||'').replace(/^@/,'');
+    if(!svc||!h||/^[\d+]+$/.test(h))continue;
+    u=await viaScript(svc,h);
+    if(!u&&UNAV_OK.has(svc))u=await probe(`https://unavatar.io/${svc}/${encodeURIComponent(h)}?fallback=false`);
+    if(u)break;
+  }
+  avCache[k]={u,t:Date.now()};store.set('sounds-avatars',avCache);
+  return u;
+}
+const face=t=>{const u=avatarOf(t);return u?`<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createTextNode('${esc(initial(t.name))}'))">`:esc(initial(t.name))};
+let avRun=0;
+async function fillAvatars(team){
+  const run=++avRun;
+  await Promise.all(team.map(async(t,i)=>{
+    if(t.photo)return;const before=avatarOf(t),u=await resolveAvatar(t);
+    if(run!==avRun||!u||u===before)return;
+    document.querySelectorAll(`[data-face="${i}"]`).forEach(el=>el.innerHTML=face(t));
+  }));
+}
 function paintTeam(team,state){
   const L=$('#teamList'),S=$('#teamStack'),M=$('#teamMini');
   if(!team){L.innerHTML=state==='error'?`<div class="tm-empty"><i class="fa-solid fa-wifi"></i>تعذر تحميل فريق العمل، تحقق من الاتصال<br><button data-team-retry>إعادة المحاولة</button></div>`:'<div class="tm-skel"></div><div class="tm-skel" style="animation-delay:-.4s"></div>';S.innerHTML='';return}
   const top=team.slice(0,4);
-  S.innerHTML=top.map((t,i)=>`<span style="--h:${t.color};--d:${.08*i+.1}s">${face(t)}</span>`).join('')+(team.length>4?`<span class="more" style="--d:${.08*4+.1}s">+${team.length-4}</span>`:'');
-  M.innerHTML=team.slice(0,3).map(t=>`<span style="--h:${t.color}">${face(t)}</span>`).join('');
+  S.innerHTML=top.map((t,i)=>`<span data-face="${i}" style="--h:${t.color};--d:${.08*i+.1}s">${face(t)}</span>`).join('')+(team.length>4?`<span class="more" style="--d:${.08*4+.1}s">+${team.length-4}</span>`:'');
+  M.innerHTML=team.slice(0,3).map((t,i)=>`<span data-face="${i}" style="--h:${t.color}">${face(t)}</span>`).join('');
   L.innerHTML=team.length?team.map((t,i)=>`
     <article class="tm-card" style="--h:${t.color};--d:${Math.min(i,6)*.07+.15}s">
       <div class="tm-top">
-        <div class="tm-av"><span class="ring"></span><span class="face">${face(t)}</span><span class="dot" title="متاح للتواصل"></span></div>
+        <div class="tm-av"><span class="ring"></span><span class="face" data-face="${i}">${face(t)}</span><span class="dot" title="متاح للتواصل"></span></div>
         <div class="tm-id"><b>${esc(t.name)}</b><small>${t.desc?esc(t.desc)+' - ':''}فريق صوتيات المجد</small></div>
       </div>
       ${t.links.length?`<div class="tm-soc">${t.links.map(l=>`<a class="tm-s" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" style="--b:${l.p.b};--b1:${l.p.b1||l.p.b};${l.p.fg?'--fg:'+l.p.fg:''}"><span class="ic"><i class="${l.p.ic}"></i></span><span class="tx"><b>${esc(l.p.n)}</b>${l.h?`<small>${esc(l.h)}</small>`:''}</span></a>`).join('')}</div>`:''}
@@ -600,7 +631,7 @@ async function loadTeam(force){
   try{
     const url=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=0&sheet=${encodeURIComponent('المطور')}&_=${Date.now()}`;
     const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw new Error(res.status);
-    teamData=parseTeam(parseCSV(await res.text()));store.set('sounds-team',teamData);teamState='ok';paintTeam(teamData);
+    teamData=parseTeam(parseCSV(await res.text()));store.set('sounds-team',teamData);teamState='ok';paintTeam(teamData);fillAvatars(teamData);
   }catch(e){teamState='error';if(!teamData)paintTeam(null,'error');else P.toast('تعذر تحديث فريق العمل')}
   $('#teamReload').classList.remove('spin');
 }
