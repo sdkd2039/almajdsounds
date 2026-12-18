@@ -85,7 +85,7 @@
 .mp-actions .fav.on{color:#f43f5e}
 
 .mp-mini{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:15;max-width:600px;margin:0 auto;padding:12px 12px 12px 10px;border-radius:20px;background:color-mix(in srgb,var(--panel) 92%,var(--pc));border:1px solid color-mix(in srgb,var(--pc) 25%,var(--line));box-shadow:0 12px 32px rgba(0,0,0,.35);transform:translateY(calc(100% + 40px));opacity:0;transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .25s;cursor:pointer}
-.mp-mini.show{transform:none;opacity:1}
+.mp-mini.show{transform:none;opacity:1;view-transition-name:mp-mini}
 .mp-mini .row{display:flex;align-items:center;gap:12px}
 .mp-mini .art{flex:none;width:48px;height:48px;border-radius:14px;background:#fff;display:grid;place-items:center;box-shadow:0 3px 10px rgba(0,0,0,.2);overflow:hidden}
 .mp-mini .art img{width:82%;height:82%;object-fit:contain}
@@ -125,7 +125,7 @@
       </div>
     </div>
     <div class="mp-actions">
-      <a class="v" id="mpMp4" download><i class="fa-solid fa-download"></i> تحميل MP4</a>
+      <a class="v" id="mpMp4" download><i class="fa-solid fa-download"></i> <span>تحميل MP4</span></a>
       <a class="a" id="mpMp3" download><i class="fa-solid fa-music"></i> <span>تحميل MP3</span></a>
       <button class="fav" id="mpFav" aria-label="المفضلة"><i class="fa-regular fa-heart"></i></button>
     </div>
@@ -199,15 +199,63 @@
       document.head.appendChild(s);
     }));
   }
+  /* ---------- جلب الملف كاملًا (مع نسبة التقدم) ---------- */
+  // المتصفحات تتجاهل خاصية download في روابط المواقع الأخرى (Catbox وغيره) وتفتح صفحة مشغلها،
+  // لذلك نجلب الملف داخل الصفحة ونحفظه من نسخة محلية فينزل مباشرة باسم الشارة.
+  let fileCache = null;   // { url, p: Promise<Blob> } آخر ملف جُلب، حتى ما يُعاد جلبه عند تحميل MP4 ثم MP3
+  function fetchBlob(url, onProg) {
+    if (/^blob:/.test(url)) return fetch(url).then(r => r.blob());
+    if (fileCache && fileCache.url === url) return fileCache.p;
+    const p = (async () => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('fetch');
+      const total = +res.headers.get('content-length') || 0;
+      if (!res.body || !res.body.getReader || !total) return await res.blob();
+      const rd = res.body.getReader(), parts = []; let got = 0;
+      for (;;) {
+        const { done, value } = await rd.read(); if (done) break;
+        parts.push(value); got += value.length; onProg && onProg(Math.min(1, got / total));
+      }
+      return new Blob(parts, { type: res.headers.get('content-type') || '' });
+    })();
+    fileCache = { url, p };
+    p.catch(() => { if (fileCache && fileCache.p === p) fileCache = null; });
+    return p;
+  }
+  function saveBlobUrl(url, name) {
+    const a = document.createElement('a'); a.href = url; a.download = name; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  async function saveFile(btn, url, name, idle) {
+    if (btn.classList.contains('busy')) return;
+    const label = btn.querySelector('span'), item = cur;
+    const say = t => { if (cur === item && label) label.textContent = t; };
+    if (/^blob:/.test(url)) { saveBlobUrl(url, name); toast('بدأ التحميل'); return; }
+    btn.classList.add('busy');
+    try {
+      say('جاري التحميل...');
+      const blob = await fetchBlob(url, p => say('جاري التحميل ' + Math.round(p * 100) + '%'));
+      const u = URL.createObjectURL(blob);
+      saveBlobUrl(u, name);
+      setTimeout(() => URL.revokeObjectURL(u), 60000);
+      toast('تم التحميل ✓');
+    } catch (e) {
+      // الموقع ما يسمح بالجلب: نفتح الملف وحده ليحفظه المستخدم من قائمة المتصفح
+      window.open(url, '_blank', 'noopener');
+      toast('من قائمة المتصفح (⋮) اختر «تنزيل» لحفظ الملف');
+    } finally {
+      btn.classList.remove('busy'); say(idle);
+    }
+  }
+
   async function convertToMp3(btn) {
     const label = btn.querySelector('span'), item = cur, src = blobUrl || direct(item.file);
     const say = t => { if (cur === item) label.textContent = t; };
     btn.classList.add('busy');
     try {
       say('جاري التجهيز...');
-      const [res] = await Promise.all([fetch(src), loadLame()]);
-      if (!res.ok) throw new Error('fetch');
-      const buf = await res.arrayBuffer();
+      const [blob] = await Promise.all([fetchBlob(src, p => say('جاري التجهيز ' + Math.round(p * 100) + '%')), loadLame()]);
+      const buf = await blob.arrayBuffer();
       say('جاري استخراج الصوت...');
       const AC = window.AudioContext || window.webkitAudioContext;
       const ctx = new AC();
@@ -354,7 +402,9 @@
     const t = thumbOf(cur), logo = (curCh && curCh.logo) || '';
     const set = (img, holder) => {
       if (!img) return;
-      img.onerror = () => { img.onerror = null; if (t) noThumb.add(t); holder && holder.classList.remove('cover'); if (logo) { img.src = logo; img.hidden = false; } else img.hidden = true; };
+      img.onerror = () => { img.onerror = null; img.onload = null; if (t) noThumb.add(t); holder && holder.classList.remove('cover'); if (logo) { img.src = logo; img.hidden = false; } else img.hidden = true; };
+      // الصورة الطولية (مثل شعار راديو دال داخل ملف MP3) تُعرض كاملة مثل الشعار بدل قصّها
+      img.onload = () => { if (t && holder && img.naturalWidth) holder.classList.toggle('cover', !isTall(img)); };
       holder && holder.classList.toggle('cover', !!t);
       img.hidden = !(t || logo); img.src = t || logo;
     };
@@ -367,6 +417,8 @@
     }
     mediaSession();
   }
+
+  const isTall = img => img.naturalWidth / img.naturalHeight < .95;
 
   /* ---------- واجهة التحكم ---------- */
   function paintPlay() {
@@ -574,7 +626,7 @@
   /* ---------- الواجهة العامة ---------- */
   api.open = function (item, ch) {
     if (!cur || cur !== item) {
-      stopMedia();
+      stopMedia(); fileCache = null;
       cur = item; curCh = ch || null;
       document.documentElement.style.setProperty('--pc', (ch && ch.c) || '#18a558');
       $('mpTitle').textContent = item.title || '';
@@ -590,7 +642,7 @@
   };
   api.minimize = function () { sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); if (cur) mini.classList.add('show'); };
   api.close = function () {
-    stopMedia(); token++;
+    stopMedia(); token++; fileCache = null;
     if (blobUrl) { URL.revokeObjectURL(blobUrl); blobUrl = null; }
     screen.innerHTML = ''; cur = null; curCh = null;
     sheet.classList.remove('open'); mini.classList.remove('show');
@@ -608,10 +660,19 @@
   api.rawFrame = item => { const dv = directVideo(item); return dv && frames.get(dv) === 'raw' ? dv : ''; };
   api.noThumb = img => { noThumb.add(img.getAttribute('src')); img.parentNode && img.parentNode.classList.remove('th'); img.remove(); };
   api.refreshFav = paintFav;
+  api.fitThumb = img => { if (img.naturalWidth && isTall(img)) img.parentNode && img.parentNode.classList.add('fit'); };
 
   $('mpMin').onclick = api.minimize;
   $('mpClose').onclick = api.close;
-  $('mpMp3').addEventListener('click', e => { const b = e.currentTarget; if (b.dataset.convert) { e.preventDefault(); convertToMp3(b); } });
+  // أزرار التحميل: ملف مباشر يُحفظ فورًا بدل فتح صفحة الموقع المستضيف
+  ['mpMp4', 'mpMp3'].forEach(id => $(id).addEventListener('click', e => {
+    const b = e.currentTarget;
+    if (b.dataset.convert) { e.preventDefault(); convertToMp3(b); return; }
+    const href = b.getAttribute('href') || '', name = b.getAttribute('download');
+    if (!name || !href || href === '#') return;   // روابط خارجية (يوتيوب/Drive) تفتح كما هي
+    e.preventDefault();
+    saveFile(b, href, name, id === 'mpMp4' ? 'تحميل MP4' : 'تحميل MP3');
+  }));
   $('mpFav').onclick = () => { if (cur && api.onFav) { api.onFav(cur); paintFav(); } };
   sheet.addEventListener('click', e => { if (e.target === sheet) api.minimize(); });
   mini.addEventListener('click', e => {
