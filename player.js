@@ -407,6 +407,7 @@
       img.onload = () => { if (t && holder && img.naturalWidth) holder.classList.toggle('cover', !isTall(img)); };
       holder && holder.classList.toggle('cover', !!t);
       img.hidden = !(t || logo); img.src = t || logo;
+      if (t && img.complete && img.naturalWidth) img.onload();   // نفس الصورة محمّلة من قبل: ما يتكرر حدث التحميل
     };
     set($('mpMiniArt'), $('mpMiniArt').parentNode);
     const disc = screen.querySelector('.disc');
@@ -418,7 +419,8 @@
     mediaSession();
   }
 
-  const isTall = img => img.naturalWidth / img.naturalHeight < .95;
+  // أي صورة غير عريضة (شعار طولي أو مربع مثل شعار راديو دال) تُعرض كاملة على خلفية بيضاء بدل قصّها
+  const isTall = img => img.naturalWidth / img.naturalHeight < 1.2;
 
   /* ---------- واجهة التحكم ---------- */
   function paintPlay() {
