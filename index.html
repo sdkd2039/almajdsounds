@@ -197,11 +197,11 @@ footer{margin-top:28px;padding:20px 0 10px;border-top:1px solid var(--line);text
 .tm-mini span{width:24px;height:24px;border-radius:50%;border:2px solid var(--panel);margin-inline-start:-8px;display:grid;place-items:center;font-size:.62rem;color:#fff;background:var(--h);overflow:hidden}
 .tm-mini span img{width:100%;height:100%;object-fit:cover}
 .tm-hero{position:relative;overflow:hidden;isolation:isolate;margin:12px 0 16px;padding:26px 18px 22px;border-radius:26px;text-align:center;color:#fff;
-  background:linear-gradient(150deg,#1b1030 0%,#2a1440 45%,#3b1a2a 100%);border:1px solid rgba(255,255,255,.08);box-shadow:0 18px 40px rgba(20,8,40,.35)}
+  background:linear-gradient(150deg,#05211c 0%,#073a33 50%,#06263a 100%);border:1px solid rgba(255,255,255,.08);box-shadow:0 18px 40px rgba(3,40,34,.35)}
 .tm-blobs i{position:absolute;z-index:-1;width:60%;aspect-ratio:1;border-radius:50%;filter:blur(38px);opacity:.75;animation:tmBlob 14s ease-in-out infinite alternate}
-.tm-blobs i:nth-child(1){background:#f2711c;top:-30%;right:-15%}
-.tm-blobs i:nth-child(2){background:#8b45e8;bottom:-35%;left:-20%;animation-duration:17s;animation-delay:-5s}
-.tm-blobs i:nth-child(3){background:#ec5fa0;top:20%;left:30%;width:40%;opacity:.5;animation-duration:11s;animation-delay:-8s}
+.tm-blobs i:nth-child(1){background:#18a558;top:-30%;right:-15%}
+.tm-blobs i:nth-child(2){background:#0e7490;bottom:-35%;left:-20%;animation-duration:17s;animation-delay:-5s}
+.tm-blobs i:nth-child(3){background:#2dd4bf;top:20%;left:30%;width:40%;opacity:.5;animation-duration:11s;animation-delay:-8s}
 @keyframes tmBlob{0%{transform:translate(0,0) scale(1)}50%{transform:translate(18%,12%) scale(1.15)}100%{transform:translate(-12%,-8%) scale(.9)}}
 .tm-hero::after{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(rgba(255,255,255,.12) 1px,transparent 1.2px) 0 0/14px 14px;-webkit-mask:linear-gradient(180deg,#000,transparent 85%);mask:linear-gradient(180deg,#000,transparent 85%)}
 .tm-stack{display:flex;justify-content:center;flex-direction:row-reverse;min-height:58px;margin-bottom:12px}
@@ -210,10 +210,10 @@ footer{margin-top:28px;padding:20px 0 10px;border-top:1px solid var(--line);text
 .tm-stack .more{background:rgba(255,255,255,.18);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-size:.85rem}
 @keyframes tmPop{from{opacity:0;transform:scale(.4) translateY(10px)}to{opacity:1;transform:none}}
 .tm-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);font-size:.74rem;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-.tm-badge i{color:#ff6b8b;animation:tmBeat 1.6s ease-in-out infinite}
+.tm-badge i{color:#4ade80;animation:tmBeat 1.6s ease-in-out infinite}
 @keyframes tmBeat{0%,40%,100%{transform:scale(1)}20%{transform:scale(1.3)}}
 .tm-hero h3{font-size:1.45rem;line-height:1.5;margin-top:10px}
-.tm-hero h3 em{font-style:normal;background:linear-gradient(90deg,#ffb36b,#ff7aa8,#c89bff,#ffb36b);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:tmShine 5s linear infinite}
+.tm-hero h3 em{font-style:normal;background:linear-gradient(90deg,#86efac,#5eead4,#7dd3fc,#86efac);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:tmShine 5s linear infinite}
 @keyframes tmShine{to{background-position:200% center}}
 .tm-hero p{color:rgba(255,255,255,.75);font-size:.84rem;line-height:1.8;margin-top:6px}
 .tm-list{display:grid;gap:12px}
@@ -231,7 +231,7 @@ footer{margin-top:28px;padding:20px 0 10px;border-top:1px solid var(--line);text
 .tm-av .dot{position:absolute;bottom:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#22c55e;border:3px solid var(--panel)}
 .tm-id{flex:1}
 .tm-id b{display:block;font-size:1.08rem}
-.tm-id small{display:inline-flex;align-items:center;gap:5px;margin-top:4px;padding:3px 10px;border-radius:999px;font-size:.72rem;color:var(--h);background:color-mix(in srgb,var(--h) 12%,transparent)}
+.tm-id small{display:inline-block;margin-top:6px;padding:4px 11px;border-radius:12px;font-size:.74rem;line-height:1.6;color:var(--h);background:color-mix(in srgb,var(--h) 12%,transparent)}
 .tm-desc{color:var(--muted);font-size:.84rem;line-height:1.85;margin-top:12px}
 .tm-soc{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px;margin-top:14px}
 .tm-s{display:flex;align-items:center;gap:9px;padding:8px 10px 8px 8px;border-radius:14px;background:var(--panel-2);border:1px solid var(--line);transition:transform .15s,border-color .2s,background .2s;-webkit-tap-highlight-color:transparent}
@@ -244,13 +244,8 @@ footer{margin-top:28px;padding:20px 0 10px;border-top:1px solid var(--line);text
 .tm-skel{height:170px;border-radius:22px;background:linear-gradient(100deg,var(--panel) 30%,var(--panel-2) 50%,var(--panel) 70%) 0 0/300% 100%;border:1px solid var(--line);animation:tmSk 1.3s linear infinite}
 @keyframes tmSk{from{background-position:100% 0}to{background-position:-200% 0}}
 .tm-empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:30px 10px;background:var(--panel);border:1px dashed var(--line);border-radius:22px;font-size:.9rem;line-height:1.9}
-.tm-empty i{display:block;font-size:1.8rem;color:#f2711c;margin-bottom:8px}
-.tm-empty button{margin-top:10px;padding:8px 18px;border-radius:12px;background:#f2711c;color:#fff;font-size:.85rem}
-.tm-cta{display:flex;align-items:center;gap:12px;margin-top:16px;padding:14px;border-radius:20px;color:var(--text);background:linear-gradient(120deg,color-mix(in srgb,#22c55e 14%,var(--panel)),var(--panel));border:1px solid color-mix(in srgb,#22c55e 30%,var(--line))}
-.tm-cta>span:nth-child(2){flex:1}
-.tm-cta b{display:block;font-size:.93rem}.tm-cta small{color:var(--muted);font-size:.76rem}
-.tm-cta-ic{flex:none;width:42px;height:42px;border-radius:13px;display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,#22c55e,#15803d)}
-.tm-cta>i{color:var(--muted);font-size:.8rem}
+.tm-empty i{display:block;font-size:1.8rem;color:#18a558;margin-bottom:8px}
+.tm-empty button{margin-top:10px;padding:8px 18px;border-radius:12px;background:#18a558;color:#fff;font-size:.85rem}
 #teamReload.spin i{animation:mpSpin .8s linear infinite}
 .set-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
 .set-head h2{font-size:1.15rem}
@@ -289,7 +284,6 @@ footer{margin-top:28px;padding:20px 0 10px;border-top:1px solid var(--line);text
         <p>تواصل مباشرة مع اللي يشتغلون على الموقع: اقتراح، طلب شارة، أو إبلاغ عن خلل</p>
       </div>
       <div class="tm-list" id="teamList"></div>
-      <a class="tm-cta" href="https://almajddrama.giize.com/Survey/site"><span class="tm-cta-ic"><i class="fa-solid fa-comment-dots"></i></span><span><b>رأيك يهمنا</b><small>اقتراح أو طلب شارة أو إبلاغ عن خلل</small></span><i class="fa-solid fa-chevron-left"></i></a>
     </div>
     <div id="setFaq" class="sv" hidden>
       <div class="set-head"><button class="icon-btn" id="faqBack" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button><h2 style="flex:1;margin-inline-start:10px">حلول المشاكل</h2></div>
@@ -298,7 +292,7 @@ footer{margin-top:28px;padding:20px 0 10px;border-top:1px solid var(--line);text
         <details><summary>لماذا لا يعمل الفيديو أو يتوقف أثناء التشغيل؟</summary><p>تأكد من اتصالك بالإنترنت ثم حدّث الصفحة، وإن استمرت المشكلة فحدّث المتصفح إلى آخر إصدار. وإذا كان الفيديو من يوتيوب فقد يكون محذوفًا أو مقيّدًا من القناة الناشرة.</p></details>
         <details><summary>لماذا لا يعمل زر تحميل MP3؟</summary><p>يُستخرج ملف MP3 من الفيديو داخل جهازك، لذلك يحتاج اتصالًا مستقرًا وقد يستغرق بضع ثوانٍ. وإذا ظهرت رسالة "تعذر استخراج الصوت" فحمّل الفيديو بصيغة MP4، وأبلغنا لنصلح الرابط.</p></details>
         <details><summary>لماذا يتوقف التشغيل عند قفل الشاشة؟</summary><p>تفعل المتصفحات ذلك لتوفير البطارية. ولاستمرار التشغيل أضف الموقع إلى الشاشة الرئيسية من قائمة المتصفح، ثم افتحه منها كتطبيق.</p></details>
-        <details><summary>كيف أطلب شارة غير موجودة أو أبلغ عن مشكلة؟</summary><p>يسعدنا ذلك؛ ارجع إلى الإعدادات واختر «فريق العمل» وراسل أي واحد منهم مباشرة، أو أرسل رأيك من زر «رأيك يهمنا» أسفل نفس الصفحة.</p></details>
+        <details><summary>كيف أطلب شارة غير موجودة أو أبلغ عن مشكلة؟</summary><p>يسعدنا ذلك؛ ارجع إلى الإعدادات واختر «فريق العمل» وراسل أي واحد منهم مباشرة على منصته.</p></details>
         <details><summary>لماذا اختفت الشارات من المفضلة؟</summary><p>تُحفظ المفضلة في متصفحك على هذا الجهاز فقط، لذلك تختفي إذا مسحت بيانات المتصفح، ولا تظهر عند فتح الموقع من جهاز أو متصفح آخر.</p></details>
       </div>
     </div>
@@ -327,13 +321,13 @@ footer{margin-top:28px;padding:20px 0 10px;border-top:1px solid var(--line);text
 
     <div class="set-label">تواصل وتابعنا</div>
     <div class="set-list">
-      <button class="set-row" id="teamLink"><span class="set-ic" style="background:linear-gradient(145deg,#f2711c,#ec5fa0 55%,#8b45e8)"><i class="fa-solid fa-people-group"></i></span><span class="set-txt"><b>فريق العمل</b><small>تواصل مباشرة مع اللي يشتغلون على الموقع</small></span><span class="tm-mini" id="teamMini" aria-hidden="true"></span><i class="fa-solid fa-chevron-left chev"></i></button>
+      <button class="set-row" id="teamLink"><span class="set-ic" style="background:linear-gradient(145deg,#22c55e,#0d9488)"><i class="fa-solid fa-people-group"></i></span><span class="set-txt"><b>فريق العمل</b><small>تواصل مباشرة مع اللي يشتغلون على الموقع</small></span><span class="tm-mini" id="teamMini" aria-hidden="true"></span><i class="fa-solid fa-chevron-left chev"></i></button>
       <a class="set-row" href="sites.html"><span class="set-ic" style="background:linear-gradient(145deg,#64748b,#334155)"><i class="fa-solid fa-globe"></i></span><span class="set-txt"><b>مواقع أخرى</b><small>مشاريع أخرى من نفس المطوّر</small></span><i class="fa-solid fa-chevron-left chev"></i></a>
     </div>
     </div>
   </div>
 </div>
-<script src="player.js?v=18"></script>
+<script src="player.js?v=19"></script>
 
 <script>
 {
@@ -531,7 +525,7 @@ const SOC=[
 ];
 const WEB={ic:'fa-solid fa-globe',n:'الموقع',b:'#475569'};
 const IMG_RE=/\.(?:jpe?g|png|webp|gif|avif)(?:[?#]|$)|googleusercontent\.com|i\.ibb\.co|i\.imgur\.com|files\.catbox\.moe\/\w+\.(?:jpe?g|png|webp)/i;
-const TEAM_COLORS=['#f2711c','#8b45e8','#1f6fd1','#ec5fa0','#16a34a','#e8364f','#0ea5e9','#d97706'];
+const TEAM_COLORS=['#18a558','#0d9488','#0284c7','#059669','#0891b2'];
 const hueOf=n=>{let h=0;for(const c of String(n))h=(h*31+c.charCodeAt(0))>>>0;return TEAM_COLORS[h%TEAM_COLORS.length]};
 function safeUrl(u){try{const x=new URL(u);return /^(https?|mailto|tel):$/.test(x.protocol)?x.href:''}catch(e){return ''}}
 function handleOf(url,p){
@@ -574,7 +568,15 @@ function parseTeam(rows){
   return team;
 }
 const initial=n=>(String(n).trim().replace(/^(ال)/,'').match(/[\p{L}\p{N}]/u)||['?'])[0];
-const face=t=>t.photo?`<img src="${esc(t.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createTextNode('${esc(initial(t.name))}'))">`:esc(initial(t.name));
+// الصورة: رابط صورة من الجدول، وإلا صورة الحساب من أول منصة تواصل (ثم التي بعدها)، وإلا أول حرف من الاسم
+const UNAV={'تليجرام':'telegram','إنستغرام':'instagram','إكس':'x','تيك توك':'tiktok','يوتيوب':'youtube','GitHub':'github','البريد':'email'};
+function photosOf(t){
+  const out=t.photo?[t.photo]:[];
+  (t.links||[]).forEach(l=>{const sv=UNAV[l.p.n],h=String(l.h||'').replace(/^@/,'');if(sv&&h&&!/^[\d+]+$/.test(h))out.push(`https://unavatar.io/${sv}/${encodeURIComponent(h)}?fallback=false`)});
+  return out;
+}
+window.teamImgErr=img=>{const rest=(img.dataset.alt||'').split(' ').filter(Boolean);if(rest.length){img.dataset.alt=rest.slice(1).join(' ');img.src=rest[0]}else img.replaceWith(document.createTextNode(img.dataset.ini||'?'))};
+const face=t=>{const ph=photosOf(t);return ph.length?`<img src="${esc(ph[0])}" data-alt="${esc(ph.slice(1).join(' '))}" data-ini="${esc(initial(t.name))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="teamImgErr(this)">`:esc(initial(t.name))};
 function paintTeam(team,state){
   const L=$('#teamList'),S=$('#teamStack'),M=$('#teamMini');
   if(!team){L.innerHTML=state==='error'?`<div class="tm-empty"><i class="fa-solid fa-wifi"></i>تعذر تحميل فريق العمل، تحقق من الاتصال<br><button data-team-retry>إعادة المحاولة</button></div>`:'<div class="tm-skel"></div><div class="tm-skel" style="animation-delay:-.4s"></div>';S.innerHTML='';return}
@@ -585,9 +587,8 @@ function paintTeam(team,state){
     <article class="tm-card" style="--h:${t.color};--d:${Math.min(i,6)*.07+.15}s">
       <div class="tm-top">
         <div class="tm-av"><span class="ring"></span><span class="face">${face(t)}</span><span class="dot" title="متاح للتواصل"></span></div>
-        <div class="tm-id"><b>${esc(t.name)}</b><small><i class="fa-solid fa-code"></i> فريق صوتيات المجد</small></div>
+        <div class="tm-id"><b>${esc(t.name)}</b><small>${t.desc?esc(t.desc)+' - ':''}فريق صوتيات المجد</small></div>
       </div>
-      ${t.desc?`<p class="tm-desc">${esc(t.desc)}</p>`:''}
       ${t.links.length?`<div class="tm-soc">${t.links.map(l=>`<a class="tm-s" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" style="--b:${l.p.b};--b1:${l.p.b1||l.p.b};${l.p.fg?'--fg:'+l.p.fg:''}"><span class="ic"><i class="${l.p.ic}"></i></span><span class="tx"><b>${esc(l.p.n)}</b>${l.h?`<small>${esc(l.h)}</small>`:''}</span></a>`).join('')}</div>`:''}
     </article>`).join(''):'<div class="tm-empty"><i class="fa-solid fa-people-group"></i>سيُضاف فريق العمل هنا قريبًا بإذن الله</div>';
 }
