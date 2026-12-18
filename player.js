@@ -522,8 +522,10 @@
       try { await loadYT(); } catch (e) { if (tk === token) showFrame('<div class="mp-msg">تعذر تحميل مشغل يوتيوب، تحقق من الاتصال</div>'); return; }
       if (tk !== token) return;
       const player = new YT.Player('mpYT', {
-        videoId: yt, host: 'https://www.youtube-nocookie.com',
-        playerVars: { autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1 },
+        // نفس تضمين «شارات دراما المجد» (youtube.com وليس youtube-nocookie): يحمل حساب يوتيوب المسجّل في المتصفح،
+        // وهذا اللي يخلي التشغيل يكمّل في الخلفية بعد الخروج من الموقع أو قفل الشاشة
+        videoId: yt, host: 'https://www.youtube.com',
+        playerVars: { autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1, enablejsapi: 1, origin: location.origin },
         events: {
           onReady: () => { if (tk !== token) return; media = ytAdapter(player); media.playbackRate = rates[rateIdx]; media.loop = $('mpLoop').classList.contains('on'); screen.classList.remove('loading'); player.playVideo(); paintTime(); paintPlay(); },
           onStateChange: e => {
