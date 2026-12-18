@@ -133,6 +133,7 @@ footer{margin-top:28px;padding:20px 0 10px;border-top:1px solid var(--line);text
 .item .pl{flex:none;position:relative;width:52px;height:52px;border-radius:50%;background:var(--c);color:#fff;font-size:1rem;overflow:hidden;display:grid;place-items:center}
 .item .pl img,.item .pl video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
 .item .pl.th::after{content:'';position:absolute;inset:0;border-radius:50%;background:rgba(0,0,0,.32);box-shadow:inset 0 0 0 2px var(--c)}
+.item .pl.fit{background:#fff}.item .pl.fit img{object-fit:contain;padding:5px}.item .pl.fit::after{background:rgba(0,0,0,.18)}
 .item .pl i{position:relative;z-index:1;text-shadow:0 1px 4px rgba(0,0,0,.4)}
 /* الشارة الشغالة: موجات صوت متحركة + نبض حول الدائرة */
 .item .pl .eqi{position:relative;z-index:1;display:flex;gap:3px;align-items:flex-end;height:18px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.35))}
@@ -332,7 +333,7 @@ footer{margin-top:28px;padding:20px 0 10px;border-top:1px solid var(--line);text
     </div>
   </div>
 </div>
-<script src="player.js?v=17"></script>
+<script src="player.js?v=18"></script>
 
 <script>
 {
@@ -451,7 +452,7 @@ function navigate(fn,dir){
 // دائرة التشغيل: صورة الفيديو من أي مكان (Drive، يوتيوب، Catbox، File Garden، أي رابط مباشر)
 function circle(d){
   const ic=P.current()===d&&P.isPlaying()?'<span class="eqi" aria-hidden="true"><i></i><i></i><i></i><i></i></span>':'<i class="fa-solid fa-play"></i>',t=P.thumb(d),raw=!t&&P.rawFrame(d);
-  if(t)return `<button class="pl th" aria-label="تشغيل"><img src="${esc(t)}" alt="" loading="lazy" onerror="MajdPlayer.noThumb(this)">${ic}</button>`;
+  if(t)return `<button class="pl th" aria-label="تشغيل"><img src="${esc(t)}" alt="" loading="lazy" onload="MajdPlayer.fitThumb(this)" onerror="MajdPlayer.noThumb(this)">${ic}</button>`;
   if(raw)return `<button class="pl th" aria-label="تشغيل"><video src="${esc(raw)}#t=1.5" preload="metadata" muted playsinline disablepictureinpicture tabindex="-1"></video>${ic}</button>`;
   return `<button class="pl${P.canFrame(d)?' pend':''}" aria-label="تشغيل">${ic}</button>`;
 }

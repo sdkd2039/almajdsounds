@@ -402,7 +402,9 @@
     const t = thumbOf(cur), logo = (curCh && curCh.logo) || '';
     const set = (img, holder) => {
       if (!img) return;
-      img.onerror = () => { img.onerror = null; if (t) noThumb.add(t); holder && holder.classList.remove('cover'); if (logo) { img.src = logo; img.hidden = false; } else img.hidden = true; };
+      img.onerror = () => { img.onerror = null; img.onload = null; if (t) noThumb.add(t); holder && holder.classList.remove('cover'); if (logo) { img.src = logo; img.hidden = false; } else img.hidden = true; };
+      // الصورة الطولية (مثل شعار راديو دال داخل ملف MP3) تُعرض كاملة مثل الشعار بدل قصّها
+      img.onload = () => { if (t && holder && img.naturalWidth) holder.classList.toggle('cover', !isTall(img)); };
       holder && holder.classList.toggle('cover', !!t);
       img.hidden = !(t || logo); img.src = t || logo;
     };
@@ -415,6 +417,8 @@
     }
     mediaSession();
   }
+
+  const isTall = img => img.naturalWidth / img.naturalHeight < .95;
 
   /* ---------- واجهة التحكم ---------- */
   function paintPlay() {
@@ -656,6 +660,7 @@
   api.rawFrame = item => { const dv = directVideo(item); return dv && frames.get(dv) === 'raw' ? dv : ''; };
   api.noThumb = img => { noThumb.add(img.getAttribute('src')); img.parentNode && img.parentNode.classList.remove('th'); img.remove(); };
   api.refreshFav = paintFav;
+  api.fitThumb = img => { if (img.naturalWidth && isTall(img)) img.parentNode && img.parentNode.classList.add('fit'); };
 
   $('mpMin').onclick = api.minimize;
   $('mpClose').onclick = api.close;
