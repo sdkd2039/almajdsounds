@@ -506,7 +506,7 @@ $('#teamLink').onclick=()=>{subView('setTeam','fwd');loadTeam()};
 setSheet.addEventListener('click',e=>{if(e.target.closest('[data-sv-back]'))subView('setMain','back')});
 
 /* ====== فريق العمل: من ورقة «المطور» في نفس الجدول ======
-   A = الاسم · B = الوصف أو الشغلة · C وما بعده = منصات التواصل (رابط كامل، أو معرّف مثل @name ويُعرف نوعه من عنوان العمود)
+   A = الاسم · B = الوصف أو الشغلة · C = رابط صورة الشخص (اختياري، يقبل رابط Drive) · D وما بعده = منصات التواصل (رابط كامل، أو معرّف مثل @name ويُعرف نوعه من عنوان العمود)
    الصف الأول عناوين (اختياري). رابط صورة (jpg/png/webp) في أي خانة يصير صورة الشخص. */
 const SOC=[
   {re:/(?:^|\/\/|\.)t(?:elegram)?\.me\//i,w:/تل[يى]?[جغق]رام|تيلي|telegram/i,ic:'fa-brands fa-telegram',n:'تليجرام',b:'#229ED9',u:h=>'https://t.me/'+h},
@@ -559,8 +559,11 @@ function parseTeam(rows){
     const c=r.map(v=>String(v||'').trim());
     const name=c[0];if(!name||CH_ALL.has(norm(c[1])))return;
     let photo='';const links=[];const seen=new Set();
+    // C: رابط الصورة إن وُجد (وإذا كان فيه رابط منصة تواصل بالغلط يُعامل كمنصة)
+    const pc=c[2]||'';
+    if(pc&&/^(https?:\/\/|www\.)/i.test(pc)&&(IMG_RE.test(pc)||driveImg(pc)||!SOC.some(x=>x.re.test(pc))))photo=safeUrl(driveImg(pc)||(/^www\./i.test(pc)?'https://'+pc:pc));
     c.slice(2).forEach((v,i)=>{
-      if(!v)return;const hint=String(head[i+2]||'');
+      if(!v||(i===0&&photo))return;const hint=String(head[i+2]||'');
       if(!photo&&(IMG_RE.test(v)||(/صور|photo|image|avatar/i.test(hint)&&driveImg(v)))){photo=safeUrl(driveImg(v)||v);if(photo)return}
       const s=social(v,hint);if(s&&!seen.has(s.url)){seen.add(s.url);links.push(s)}
     });
