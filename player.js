@@ -40,7 +40,8 @@
 .mp-art .halo{position:absolute;inset:-6px;border-radius:50%;background:conic-gradient(from 0deg,rgba(255,255,255,.9),rgba(255,255,255,.05) 30%,rgba(255,255,255,.6) 55%,rgba(255,255,255,.05) 80%,rgba(255,255,255,.9));animation:mpSpin 6s linear infinite;-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px))}
 .mp-screen.paused .mp-art .halo{animation-play-state:paused;opacity:.5}
 .mp-art .disc{position:relative;width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#f1f3f6 70%);display:grid;place-items:center;box-shadow:0 22px 50px rgba(0,0,0,.4),inset 0 -6px 14px rgba(0,0,0,.08);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
-.mp-art .disc img{width:68%;height:68%;object-fit:contain;filter:drop-shadow(0 3px 6px rgba(0,0,0,.12))}
+.mp-art .disc:not(.cover) img{mix-blend-mode:multiply;filter:none}
+.mp-art .disc img{position:absolute;inset:16%;width:68%;height:68%;object-fit:contain;filter:drop-shadow(0 3px 6px rgba(0,0,0,.12))}
 .mp-screen.paused .mp-art .disc{transform:scale(.92)}
 .mp-eq{position:relative;display:flex;gap:4px;align-items:flex-end;height:26px}
 .mp-eq i{width:4px;border-radius:3px;background:rgba(255,255,255,.95);animation:mpEq 1s ease-in-out infinite}
@@ -88,7 +89,7 @@
 .mp-mini.show{transform:none;opacity:1;view-transition-name:mp-mini}
 .mp-mini .row{display:flex;align-items:center;gap:12px}
 .mp-mini .art{flex:none;width:48px;height:48px;border-radius:14px;background:#fff;display:grid;place-items:center;box-shadow:0 3px 10px rgba(0,0,0,.2);overflow:hidden}
-.mp-mini .art img{width:82%;height:82%;object-fit:contain}
+.mp-mini .art img{width:42px;height:42px;max-width:none;object-fit:contain}
 .mp-mini .t{flex:1;min-width:0}
 .mp-mini b{display:block;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mp-mini small{display:block;color:var(--muted);font-size:.76rem;margin-top:2px}
@@ -97,8 +98,8 @@
 .mp-mini .line{height:3px;border-radius:3px;background:color-mix(in srgb,var(--pc) 18%,var(--line));margin:10px 2px 0;overflow:hidden;direction:ltr}
 .mp-mini .line i{display:block;height:100%;width:0;background:var(--pc);border-radius:3px;transition:width .25s linear}
 .mp-art .disc.cover{background:#111;overflow:hidden}
-.mp-art .disc.cover img{width:100%;height:100%;object-fit:cover;border-radius:50%;filter:none}
-.mp-mini .art.cover img{width:100%;height:100%;object-fit:cover}
+.mp-art .disc.cover img{inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;filter:none}
+.mp-mini .art.cover img{width:48px;height:48px;object-fit:cover}
 .mp-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(2px) brightness(.55)}
 .mp-load{position:absolute;left:0;right:0;top:calc(50% + 36px);text-align:center;color:#fff;font-size:.85rem;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px rgba(0,0,0,.5)}
 .mp-toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);z-index:30;background:#111;color:#fff;padding:9px 16px;border-radius:999px;font-size:.85rem;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
@@ -399,7 +400,7 @@
   }
   // يضع الصورة في القرص والمشغل المصغّر، ويرجع لشعار القناة إذا ما فيه صورة
   function paintArt() {
-    const t = thumbOf(cur), logo = (curCh && curCh.logo) || '';
+    const t = thumbOf(cur), logo = (curCh && (curCh.art || curCh.logo)) || '';
     const set = (img, holder) => {
       if (!img) return;
       img.onerror = () => { img.onerror = null; img.onload = null; if (t) noThumb.add(t); holder && holder.classList.remove('cover'); if (logo) { img.src = logo; img.hidden = false; } else img.hidden = true; };
@@ -448,7 +449,7 @@
     try {
       const art = [], t = thumbOf(cur);
       if (t) art.push({ src: new URL(t, location.href).href, sizes: '512x512' });
-      if (curCh && curCh.logo) art.push({ src: new URL(curCh.logo, location.href).href, sizes: '512x512' });
+      if (curCh && (curCh.art || curCh.logo)) art.push({ src: new URL(curCh.art || curCh.logo, location.href).href, sizes: '512x512' });
       navigator.mediaSession.metadata = new MediaMetadata({
         title: cur.title || '', artist: (curCh && curCh.name) || 'صوتيات المجد', album: 'صوتيات المجد', artwork: art
       });
@@ -662,6 +663,7 @@
   api.rawFrame = item => { const dv = directVideo(item); return dv && frames.get(dv) === 'raw' ? dv : ''; };
   api.noThumb = img => { noThumb.add(img.getAttribute('src')); img.parentNode && img.parentNode.classList.remove('th'); img.remove(); };
   api.refreshFav = paintFav;
+  api.proxy = DRIVE_PROXY;   // سكربت قوقل (يُستخدم أيضًا لجلب صور حسابات فريق العمل)
   api.fitThumb = img => { if (img.naturalWidth && isTall(img)) img.parentNode && img.parentNode.classList.add('fit'); };
 
   $('mpMin').onclick = api.minimize;
