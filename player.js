@@ -674,6 +674,8 @@
   api.thumb = thumbOf;
   api.canFrame = item => !!directVideo(item) && !frames.has(directVideo(item));
   api.frame = item => { const dv = directVideo(item); return dv ? grabFrame(dv) : Promise.resolve(null); };
+  // إلغاء اللقطات اللي ما بدأت بعد (عند الخروج من القناة) حتى ما تزحم الشبكة والجوال
+  api.cancelFrames = () => { frameQueue.splice(0).forEach(([url]) => frames.delete(url)); };
   api.rawFrame = item => { const dv = directVideo(item); return dv && frames.get(dv) === 'raw' ? dv : ''; };
   api.noThumb = img => { noThumb.add(img.getAttribute('src')); img.parentNode && img.parentNode.classList.remove('th'); img.remove(); };
   api.refreshFav = paintFav;

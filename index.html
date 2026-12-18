@@ -56,7 +56,7 @@
 body{font-family:'MajdCustomFont',Tahoma,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:clip;transition:background .25s,color .25s}
 button{font-family:inherit;cursor:pointer;color:inherit;border:0;background:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 button:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none}
-html{-webkit-tap-highlight-color:transparent}
+html{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 a{color:inherit;text-decoration:none}
 .wrap{max-width:900px;margin:0 auto;padding:0 14px 130px}
 [hidden]{display:none!important}
@@ -357,7 +357,7 @@ footer{margin-top:28px;padding:20px 0 10px;border-top:1px solid var(--line);text
     </div>
   </div>
 </div>
-<script src="player.js?v=24"></script>
+<script src="player.js?v=25"></script>
 
 <script>
 {
@@ -441,7 +441,7 @@ function openCh(id){
   renderList();
 }
 let homeY=0;
-function showHome(){const was=!!st.ch;st.ch=null;document.body.classList.remove('in-channel');$('#channel').hidden=true;$('#home').hidden=false;root.style.removeProperty('--c');if(was){scrollTo(0,homeY);clearTimeout(showHome.t);showHome.t=setTimeout(()=>{if(!st.ch){listTok++;$('#list').innerHTML=''}},700)}}
+function showHome(){const was=!!st.ch;st.ch=null;if(was)releaseList();document.body.classList.remove('in-channel');$('#channel').hidden=true;$('#home').hidden=false;root.style.removeProperty('--c');if(was)scrollTo(0,homeY)}
 
 /* الانتقال الاحترافي بين الرئيسية والقناة
    يستخدم View Transitions (كروم/سفاري الحديث): الصفحة تنزلق وشعار القناة يطير من البطاقة لرأس الصفحة،
@@ -479,14 +479,33 @@ function navigate(fn,dir){
 function circle(d){
   const ic=P.current()===d&&P.isPlaying()?'<span class="eqi" aria-hidden="true"><i></i><i></i><i></i><i></i></span>':'<i class="fa-solid fa-play"></i>',t=P.thumb(d),raw=!t&&P.rawFrame(d);
   if(t)return `<button class="pl th" aria-label="تشغيل"><img src="${esc(t)}" alt="" loading="lazy" onload="MajdPlayer.fitThumb(this)" onerror="MajdPlayer.noThumb(this)">${ic}</button>`;
-  if(raw)return `<button class="pl th" aria-label="تشغيل"><video src="${esc(raw)}#t=1.5" preload="metadata" muted playsinline disablepictureinpicture tabindex="-1"></video>${ic}</button>`;
+  if(raw)return `<button class="pl th" aria-label="تشغيل"><video data-src="${esc(raw)}#t=1.5" preload="none" muted playsinline disablepictureinpicture tabindex="-1"></video>${ic}</button>`;
   return `<button class="pl${P.canFrame(d)?' pend':''}" aria-label="تشغيل">${ic}</button>`;
 }
 const frameIO='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(e=>{
   if(!e.isIntersecting)return; frameIO.unobserve(e.target);
   const id=e.target.closest('[data-open]')?.dataset.open, d=DATA.find(x=>x.id===id); if(!d)return;
-  P.frame(d).then(()=>{const b=document.querySelector(`[data-open="${CSS.escape(d.id)}"] .pl`);if(b)b.outerHTML=circle(d)});
+  const ch=st.ch;
+  P.frame(d).then(()=>{if(st.ch!==ch)return;const b=document.querySelector(`#list [data-open="${CSS.escape(d.id)}"] .pl`);if(b){b.outerHTML=circle(d);watchList()}});
 }),{rootMargin:'300px'}):null;
+// فيديوهات اللقطات (راديو دال وغيرها): ما يبدأ تحميلها إلا لما تقرب من الشاشة، بدل مئات الفيديوهات دفعة وحدة
+const vidIO='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(e=>{
+  if(!e.isIntersecting)return; vidIO.unobserve(e.target);
+  const v=e.target; if(!v.dataset.src||!st.ch)return; v.preload='metadata'; v.src=v.dataset.src; v.removeAttribute('data-src');
+}),{rootMargin:'300px'}):null;
+function watchList(){
+  document.querySelectorAll('#list .pl.pend').forEach(b=>frameIO&&frameIO.observe(b));
+  document.querySelectorAll('#list video[data-src]').forEach(v=>{if(vidIO)vidIO.observe(v);else{v.preload='metadata';v.src=v.dataset.src;v.removeAttribute('data-src')}});
+}
+// تفريغ القائمة فورًا عند الخروج من القناة: إيقاف كل الفيديوهات وإلغاء اللقطات المنتظرة حتى ما يعلق الجوال
+function releaseList(){
+  listTok++;
+  if(frameIO)frameIO.disconnect(); if(vidIO)vidIO.disconnect();
+  P.cancelFrames&&P.cancelFrames();
+  const L=$('#list');
+  L.querySelectorAll('video').forEach(v=>{try{v.pause();v.removeAttribute('src');v.load()}catch(e){}});
+  L.innerHTML='';
+}
 let fullAt=0,listTok=0;
 function itemHTML(d){const on=favs.has(d.id);return `
     <div class="item ${P.current()===d?'now'+(P.isPlaying()?' playing':''):''}" data-open="${d.id}">
@@ -508,10 +527,10 @@ function renderList(){
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.view===st.view));
   // القوائم الطويلة (مثل راديو دال): أثناء حركة الانتقال نرسم أول ٢٤ شارة فقط، والباقي يُضاف بعد انتهائها
   const lazy=rows.length>40&&Date.now()<fullAt, tk=++listTok;
-  if(lazy){const rest=rows.slice(24);rows=rows.slice(0,24);setTimeout(()=>{if(tk!==listTok)return;$('#list').insertAdjacentHTML('beforeend',rest.map(itemHTML).join(''));if(frameIO)document.querySelectorAll('#list .pl.pend').forEach(b=>frameIO.observe(b))},Math.max(0,fullAt-Date.now()))}
+  if(lazy){const rest=rows.slice(24);rows=rows.slice(0,24);setTimeout(()=>{if(tk!==listTok)return;$('#list').insertAdjacentHTML('beforeend',rest.map(itemHTML).join(''));watchList()},Math.max(0,fullAt-Date.now()))}
   $('#list').innerHTML=rows.length?rows.map(itemHTML).join('')
     :`<div class="empty"><i class="fa-regular fa-${st.view==='fav'?'heart':loadState[st.ch]==='loading'||!loadState[st.ch]?'hourglass-half':loadState[st.ch]==='error'?'circle-exclamation':'clock'}"></i>${st.view==='fav'?'لم تضف شارات لهذه القناة إلى المفضلة بعد':loadState[st.ch]==='loading'||!loadState[st.ch]?'جاري تحميل الشارات...':loadState[st.ch]==='error'?'تعذر تحميل الشارات، تحقق من الاتصال <button class="retry" data-retry>إعادة المحاولة</button>':(DATA.some(d=>d.channel===st.ch)?'لا توجد نتائج':'شارات هذه القناة قيد الإضافة — قريبًا بإذن الله')}</div>`;
-  if(frameIO)document.querySelectorAll('#list .pl.pend').forEach(b=>frameIO.observe(b));
+  watchList();
 }
 
 /* الإعدادات */
