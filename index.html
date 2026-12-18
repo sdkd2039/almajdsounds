@@ -48,15 +48,18 @@ html,body{overflow-x:hidden}
 ::view-transition-group(ch-logo){animation-duration:.55s;animation-timing-function:cubic-bezier(.32,.72,0,1);z-index:3}
 ::view-transition-old(ch-logo),::view-transition-new(ch-logo){height:100%;object-fit:contain;animation-duration:.55s}
 ::view-transition-group(mp-mini),::view-transition-group(mp-sheet){animation:none;z-index:4}
-@keyframes vtInL{from{transform:translateX(-100%);box-shadow:0 0 0 rgba(0,0,0,0)}to{transform:none;box-shadow:12px 0 40px rgba(0,0,0,.35)}}
-@keyframes vtOutR{to{transform:translateX(28%);filter:brightness(.6)}}
-@keyframes vtOutL{from{box-shadow:12px 0 40px rgba(0,0,0,.35)}to{transform:translateX(-100%);box-shadow:0 0 0 rgba(0,0,0,0)}}
-@keyframes vtInR{from{transform:translateX(28%);filter:brightness(.6)}to{transform:none;filter:none}}
+/* حركة بالإزاحة والشفافية فقط (يرسمها معالج الرسوميات مباشرة) بدون ظل أو تعتيم يُعاد رسمه كل إطار */
+@keyframes vtInL{from{transform:translateX(-100%)}to{transform:none}}
+@keyframes vtOutR{to{transform:translateX(28%);opacity:.35}}
+@keyframes vtOutL{to{transform:translateX(-100%)}}
+@keyframes vtInR{from{transform:translateX(28%);opacity:.35}to{transform:none;opacity:1}}
+:root[data-nav=back]::view-transition-old(root),:root[data-nav=back]::view-transition-new(root){animation-duration:.42s}
+::view-transition-image-pair(root){isolation:auto}
 /* للمتصفحات التي لا تدعم الانتقال السابق */
 .nav-in-fwd{animation:pgInL .45s cubic-bezier(.32,.72,0,1) both}
-.nav-in-back{animation:pgInR .45s cubic-bezier(.32,.72,0,1) both}
+.nav-in-back{animation:pgInR .4s cubic-bezier(.32,.72,0,1) both}
 @keyframes pgInL{from{opacity:0;transform:translateX(-36px)}to{opacity:1;transform:none}}
-@keyframes pgInR{from{opacity:.2;transform:translateX(36px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes pgInR{from{opacity:.35;transform:translateX(28%)}to{opacity:1;transform:none}}
 /* ظهور البطاقات والقائمة بالتتابع */
 .tiles.intro .tile{animation:tileIn .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0) * 55ms + 60ms)}
 @keyframes tileIn{from{opacity:0;transform:translateY(22px) scale(.94)}to{opacity:1;transform:none}}
@@ -327,7 +330,7 @@ footer{margin-top:28px;padding:20px 0 10px;border-top:1px solid var(--line);text
     </div>
   </div>
 </div>
-<script src="player.js?v=21"></script>
+<script src="player.js?v=23"></script>
 
 <script>
 {
@@ -411,7 +414,7 @@ function openCh(id){
   renderList();
 }
 let homeY=0;
-function showHome(){const was=!!st.ch;st.ch=null;document.body.classList.remove('in-channel');$('#channel').hidden=true;$('#home').hidden=false;root.style.removeProperty('--c');if(was)scrollTo(0,homeY)}
+function showHome(){const was=!!st.ch;st.ch=null;document.body.classList.remove('in-channel');$('#channel').hidden=true;$('#home').hidden=false;root.style.removeProperty('--c');if(was){scrollTo(0,homeY);clearTimeout(showHome.t);showHome.t=setTimeout(()=>{if(!st.ch){listTok++;$('#list').innerHTML=''}},700)}}
 
 /* الانتقال الاحترافي بين الرئيسية والقناة
    يستخدم View Transitions (كروم/سفاري الحديث): الصفحة تنزلق وشعار القناة يطير من البطاقة لرأس الصفحة،
@@ -424,7 +427,8 @@ let navBusy=null;
 let navTo='';
 function navigate(fn,dir){
   if(!motionOK()||document.hidden){fn();return}
-  if(document.startViewTransition){
+  // الرجوع بدون لقطة للصفحة (اللقطة هي اللي كانت تعلّق الجوال مع القوائم الطويلة): الرئيسية تنزلق وتظهر مباشرة
+  if(document.startViewTransition&&dir==='fwd'){
     try{navBusy&&navBusy.skipTransition()}catch(e){}
     clearVT();
     const fromCh=st.ch;
