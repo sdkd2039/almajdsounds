@@ -440,7 +440,7 @@
     $('mpCur').textContent = fmt(c); $('mpDur').textContent = fmt(d);
     try { const b = media.buffered; if (b.length && d) $('mpBuf').style.width = (b.end(b.length - 1) / d * 100) + '%'; } catch (e) {}
   }
-  const toggle = () => { if (!media) return; media.paused ? media.play().catch(() => {}) : media.pause(); };
+  const toggle = () => { if (!media) return; if (media.isYT) ytWant = media.paused; media.paused ? media.play().catch(() => {}) : media.pause(); };
   const seekBy = s => { if (media && isFinite(media.duration)) media.currentTime = Math.max(0, Math.min(media.duration, media.currentTime + s)); };
   function flash(side, text) { const el = screen.querySelector('.mp-flash.' + side); if (!el) return; el.textContent = text; el.classList.add('on'); clearTimeout(el.t); el.t = setTimeout(() => el.classList.remove('on'), 500); }
 
@@ -453,7 +453,7 @@
       navigator.mediaSession.metadata = new MediaMetadata({
         title: cur.title || '', artist: (curCh && curCh.name) || 'صوتيات المجد', album: 'صوتيات المجد', artwork: art
       });
-      const h = { play: () => media && media.play(), pause: () => media && media.pause(), seekbackward: () => seekBy(-10), seekforward: () => seekBy(10),
+      const h = { play: () => { if (media && media.isYT) ytWant = true; media && media.play(); }, pause: () => { if (media && media.isYT) ytWant = false; media && media.pause(); }, seekbackward: () => seekBy(-10), seekforward: () => seekBy(10),
         seekto: e => { if (media && e.seekTime != null) media.currentTime = e.seekTime; } };
       for (const k in h) { try { navigator.mediaSession.setActionHandler(k, h[k]); } catch (e) {} }
     } catch (e) {}
@@ -528,6 +528,10 @@
           onReady: () => { if (tk !== token) return; media = ytAdapter(player); media.playbackRate = rates[rateIdx]; media.loop = $('mpLoop').classList.contains('on'); screen.classList.remove('loading'); player.playVideo(); paintTime(); paintPlay(); },
           onStateChange: e => {
             if (tk !== token) return;
+            // التشغيل في الخلفية: المتصفح يوقف فيديو يوتيوب عند قفل الشاشة أو الخروج، فنعيد تشغيله إذا كان المستخدم مشغّله
+            if (e.data === 1) ytWant = true;
+            else if (e.data === 2 && !document.hidden && Date.now() - ytHiddenAt > 1500) ytWant = false;
+            else if (e.data === 2 && (document.hidden || Date.now() - ytHiddenAt < 1500) && ytWant) { ytKick(player); }
             screen.classList.toggle('loading', e.data === 3);
             if (e.data === 0 && media && media.loop) { player.seekTo(0, true); player.playVideo(); }
             paintTime(); paintPlay();
@@ -568,6 +572,7 @@
   }
 
   function stopMedia() {
+    ytWant = false;
     if (media && media.isYT) { media.destroy(); media = null; screen.innerHTML = ''; return; }
     if (media) { media.pause(); media.removeAttribute('src'); try { media.load(); } catch (e) {} }
     const f = screen.querySelector('iframe'); if (f) f.src = 'about:blank';
@@ -586,11 +591,18 @@
       setTimeout(() => no(new Error('timeout')), 15000);
     }));
   }
+  let ytWant = false, ytHiddenAt = 0;
+  function ytKick(p) {
+    [60, 400, 1200].forEach(ms => setTimeout(() => { try { if (ytWant && media && media.isYT && p.getPlayerState && p.getPlayerState() !== 1) p.playVideo(); } catch (e) {} }, ms));
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { ytHiddenAt = Date.now(); if (ytWant && media && media.isYT) ytKick(media.yt); }
+  });
   function ytAdapter(p) {
     let loopOn = false; const timer = setInterval(paintTime, 500);
     const st = () => (p.getPlayerState ? p.getPlayerState() : -1);
     return {
-      isYT: true,
+      isYT: true, yt: p,
       get paused() { const x = st(); return !(x === 1 || x === 3); },
       get currentTime() { return p.getCurrentTime ? p.getCurrentTime() : 0; },
       set currentTime(t) { p.seekTo(t, true); },
