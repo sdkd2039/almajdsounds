@@ -58,6 +58,18 @@
 .mp-msg{position:absolute;inset:0;display:grid;place-items:center;color:#cbd5e1;font-size:.9rem;text-align:center;padding:20px}
 .mp-corner{position:absolute;top:10px;left:10px;display:flex;gap:6px}
 .mp-corner button{width:38px;height:38px;border-radius:12px;background:rgba(0,0,0,.45);color:#fff;font-size:.95rem;backdrop-filter:blur(6px)}
+.mp-corner{transition:opacity .25s}
+/* أثناء تشغيل الفيديو تختفي أزرار التكبير والصوت، وترجع عند الإيقاف */
+.mp-screen:not(.paused):not(.audio) .mp-corner{opacity:0;pointer-events:none}
+/* ملء الشاشة: أزرار التحكم نفسها تنتقل فوق الفيديو، وتختفي بعد ثوانٍ من التشغيل وتظهر بنقرة */
+.mp-screen.fs{border-radius:0;aspect-ratio:auto}
+.mp-screen.fs .mp-corner{top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left))}
+.mp-screen.fs .mp-ctrl{position:absolute;left:0;right:0;bottom:0;margin:0;padding:48px max(20px,env(safe-area-inset-left)) calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.8));--text:#fff;--muted:rgba(255,255,255,.85);--line:rgba(255,255,255,.3);transition:opacity .25s}
+.mp-screen.fs .mp-row{max-width:520px;margin:4px auto 0}
+.mp-screen.fs .mp-big{display:none}
+.mp-screen.fs.peek .mp-corner{opacity:1;pointer-events:auto}
+.mp-screen.fs:not(.paused):not(.peek) .mp-ctrl{opacity:0;pointer-events:none}
+.mp-screen.fs:not(.paused):not(.peek){cursor:none}
 
 .mp-ctrl{margin-top:16px}
 .mp-ctrl[hidden]{display:none}
@@ -459,8 +471,42 @@
     } catch (e) {}
   }
 
+  /* ---------- ملء الشاشة ---------- */
+  const isFs = () => (document.fullscreenElement || document.webkitFullscreenElement) === screen;
+  // يظهر أزرار التحكم في ملء الشاشة لثلاث ثوانٍ (أو يخفيها)
+  function peek(on) {
+    clearTimeout(screen.pk); screen.classList.toggle('peek', !!on);
+    if (on) screen.pk = setTimeout(() => screen.classList.remove('peek'), 3000);
+  }
+  // يرجّع أزرار التحكم لمكانها تحت الشاشة ويخرج من ملء الشاشة (قبل تغيير محتوى الشاشة حتى ما تنحذف معه)
+  function leaveFs() {
+    if (ctrl.parentNode === screen) screen.after(ctrl);
+    screen.classList.remove('fs'); peek(false);
+    if (isFs()) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} }
+  }
+  function onFs() {
+    const fs = isFs(), o = window.screen.orientation;
+    screen.classList.toggle('fs', fs);
+    if (fs) {
+      screen.appendChild(ctrl); peek(true);
+      // الفيديو العريض يقلب الجوال أفقيًا تلقائيًا (أندرويد)
+      if (o && o.lock && media && media.videoWidth > media.videoHeight) o.lock('landscape').catch(() => {});
+    } else {
+      if (ctrl.parentNode === screen) screen.after(ctrl);
+      peek(false);
+      try { o && o.unlock && o.unlock(); } catch (e) {}
+    }
+    const f = $('mpFull');
+    if (f) { f.innerHTML = `<i class="fa-solid fa-${fs ? 'compress' : 'expand'}"></i>`; f.setAttribute('aria-label', fs ? 'الخروج من ملء الشاشة' : 'ملء الشاشة'); }
+  }
+  document.addEventListener('fullscreenchange', onFs);
+  document.addEventListener('webkitfullscreenchange', onFs);
+  // أي لمس لأزرار التحكم في ملء الشاشة يبقيها ظاهرة
+  ctrl.addEventListener('pointerdown', () => { if (isFs()) peek(true); });
+
   function attach(src, kind) {
     const tk = token;
+    leaveFs();
     screen.className = 'mp-screen loading paused' + (kind === 'audio' ? ' audio' : '');
     screen.innerHTML = `<video playsinline preload="metadata"></video>
       <div class="mp-art"><div class="glow"></div><div class="grain"></div><div class="stage"><span class="ring"></span><span class="ring r2"></span><span class="halo"></span><div class="disc"><img alt=""></div></div><div class="mp-eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
@@ -489,10 +535,13 @@
     // نقرة: تشغيل/إيقاف · نقرتان على الجانب: تقديم/رجوع 10 ثوان
     let last = 0;
     screen.addEventListener('click', e => {
-      if (e.target.closest('.mp-corner')) return;
+      if (e.target.closest('.mp-corner, .mp-ctrl')) return;
       const now = Date.now(), r = screen.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
-      if (now - last < 300 && (x < .35 || x > .65)) { clearTimeout(screen.t); const back = x < .35; seekBy(back ? -10 : 10); flash(back ? 'l' : 'r', back ? '−10' : '+10'); last = 0; return; }
-      last = now; clearTimeout(screen.t); screen.t = setTimeout(toggle, 220);
+      if (now - last < 300 && (x < .35 || x > .65)) { clearTimeout(screen.t); const back = x < .35; seekBy(back ? -10 : 10); flash(back ? 'l' : 'r', back ? '−10' : '+10'); if (isFs()) peek(true); last = 0; return; }
+      last = now; clearTimeout(screen.t);
+      // في ملء الشاشة: أول نقرة أثناء التشغيل تُظهر أزرار التحكم فقط، والنقرة التالية توقف
+      if (isFs() && media && !media.paused && !screen.classList.contains('peek')) { screen.t = setTimeout(() => peek(true), 220); return; }
+      screen.t = setTimeout(() => { toggle(); if (isFs()) peek(true); }, 220);
     });
     const mute = $('mpMute');
     mute.onclick = () => { media.muted = !media.muted; mute.innerHTML = `<i class="fa-solid fa-volume-${media.muted ? 'xmark' : 'high'}"></i>`; };
@@ -505,6 +554,7 @@
   }
 
   function showFrame(html) {
+    leaveFs();
     media = null; ctrl.hidden = true;
     screen.className = 'mp-screen'; screen.innerHTML = html;
     paintPlay();
@@ -512,6 +562,7 @@
 
   async function render(item, ch) {
     const tk = ++token;
+    leaveFs();
     if (blobUrl) { URL.revokeObjectURL(blobUrl); blobUrl = null; }
     const yt = ytId(item.video), dId = driveId(item.file);
     if (yt) {
@@ -575,6 +626,7 @@
 
   function stopMedia() {
     ytWant = false;
+    leaveFs();
     if (media && media.isYT) { media.destroy(); media = null; screen.innerHTML = ''; return; }
     if (media) { media.pause(); media.removeAttribute('src'); try { media.load(); } catch (e) {} }
     const f = screen.querySelector('iframe'); if (f) f.src = 'about:blank';
