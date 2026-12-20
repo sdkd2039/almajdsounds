@@ -441,6 +441,7 @@
   /* ---------- واجهة التحكم ---------- */
   function paintPlay() {
     const paused = !media || media.paused;
+    syncPip(paused);
     screen.classList.toggle('paused', paused);
     const ic = `<i class="fa-solid fa-${paused ? 'play' : 'pause'}"></i>`;
     $('mpPlay').innerHTML = ic; $('mpMiniPlay').innerHTML = ic;
@@ -511,7 +512,7 @@
     const tk = token;
     leaveFs();
     screen.className = 'mp-screen loading paused' + (kind === 'audio' ? ' audio' : '');
-    screen.innerHTML = `<video playsinline preload="metadata" controlslist="nodownload noplaybackrate nofullscreen" draggable="false"></video>
+    screen.innerHTML = `<video playsinline preload="metadata" disableremoteplayback controlslist="nodownload noplaybackrate noremoteplayback nofullscreen" draggable="false"></video>
       <div class="mp-art"><div class="glow"></div><div class="grain"></div><div class="stage"><span class="ring"></span><span class="ring r2"></span><span class="halo"></span><div class="disc"><img alt=""></div></div><div class="mp-eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
       <div class="mp-big"><i class="fa-solid fa-play"></i></div><div class="mp-spin"></div>
       <div class="mp-flash l"></div><div class="mp-flash r"></div>
@@ -548,23 +549,7 @@
     });
     const mute = $('mpMute');
     mute.onclick = () => { media.muted = !media.muted; mute.innerHTML = `<i class="fa-solid fa-volume-${media.muted ? 'xmark' : 'high'}"></i>`; };
-    // نافذة ضمن النافذة والإرسال للتلفزيون: أزرار في الزاوية بدل قائمة الضغط المطوّل الممنوعة
-    const corner = screen.querySelector('.mp-corner'), vEl = media;
-    const addBtn = (id, label, icon, fn) => { const b = document.createElement('button'); b.id = id; b.setAttribute('aria-label', label); b.title = label; b.innerHTML = `<i class="fa-solid ${icon}"></i>`; b.onclick = fn; corner.appendChild(b); return b; };
-    if (kind !== 'audio' && document.pictureInPictureEnabled && vEl.requestPictureInPicture) {
-      const pip = addBtn('mpPip', 'نافذة ضمن النافذة', 'fa-clone', () => { (document.pictureInPictureElement === vEl ? document.exitPictureInPicture() : vEl.requestPictureInPicture()).catch(() => toast('نافذة ضمن النافذة غير متاحة الآن')); });
-      vEl.addEventListener('loadedmetadata', () => { if (!vEl.videoWidth) pip.remove(); });
-    } else if (kind !== 'audio' && vEl.webkitSupportsPresentationMode && vEl.webkitSupportsPresentationMode('picture-in-picture')) {
-      addBtn('mpPip', 'نافذة ضمن النافذة', 'fa-clone', () => vEl.webkitSetPresentationMode(vEl.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture'));
-    }
-    if (vEl.remote && vEl.remote.prompt) {
-      const cast = addBtn('mpCast', 'الإرسال للتلفزيون', 'fa-tv', () => vEl.remote.prompt().catch(e => { if (e && e.name !== 'AbortError') toast('ما فيه أجهزة تلفزيون متاحة'); }));
-      vEl.remote.watchAvailability(a => { cast.hidden = !a; }).catch(() => {});
-    } else if (window.WebKitPlaybackTargetAvailabilityEvent) {
-      const cast = addBtn('mpCast', 'الإرسال للتلفزيون (AirPlay)', 'fa-tv', () => vEl.webkitShowPlaybackTargetPicker());
-      cast.hidden = true;
-      vEl.addEventListener('webkitplaybacktargetavailabilitychanged', e => { cast.hidden = e.availability !== 'available'; });
-    }
+    addPipBtn(screen.querySelector('.mp-corner'));
     const full = $('mpFull');
     if (full) full.onclick = () => { const el = screen; if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => { media.webkitEnterFullscreen && media.webkitEnterFullscreen(); }); else if (media.webkitEnterFullscreen) media.webkitEnterFullscreen(); };
     mediaSession();
@@ -588,7 +573,7 @@
     if (yt) {
       // يوتيوب يُدار بنفس أزرار المشغل (تشغيل/إيقاف، التقديم، السرعة، المشغل المصغّر)
       setButtons(item.file ? (kindOf(item.file) || 'audio') : 'yt');
-      screen.className = 'mp-screen loading paused'; screen.innerHTML = '<div id="mpYT"></div><div class="mp-spin"></div>'; ctrl.hidden = false;
+      screen.className = 'mp-screen loading paused'; screen.innerHTML = '<div id="mpYT"></div><div class="mp-spin"></div><div class="mp-corner"></div>'; addPipBtn(screen.querySelector('.mp-corner')); ctrl.hidden = false;
       media = null; paintTime(); paintPlay();
       try { await loadYT(); } catch (e) { if (tk === token) showFrame('<div class="mp-msg">تعذر تحميل مشغل يوتيوب، تحقق من الاتصال</div>'); return; }
       if (tk !== token) return;
@@ -642,6 +627,95 @@
       return;
     }
     attach(direct(item.file), known || 'video');
+  }
+
+  /* ---------- نافذة ضمن النافذة (فيديو وصوت ويوتيوب) ----------
+     الفيديو: نافذة الفيديو نفسه. الصوت ويوتيوب: نرسم صورة الشارة واسمها وتقدّمها على لوحة ونعرضها في النافذة،
+     وزر التشغيل/الإيقاف فيها يتحكم بالصوت الأصلي */
+  const pipOK = !!((document.pictureInPictureEnabled || HTMLVideoElement.prototype.webkitSetPresentationMode));
+  let pipV = null, pipTimer = null, pipArt = null, pipArtFor = null;
+  function addPipBtn(corner) {
+    if (!pipOK || !corner) return;
+    const b = document.createElement('button'); b.id = 'mpPip'; b.title = b.ariaLabel = 'نافذة ضمن النافذة';
+    b.setAttribute('aria-label', 'نافذة ضمن النافذة'); b.innerHTML = '<i class="fa-solid fa-clone"></i>';
+    b.onclick = e => { e.stopPropagation(); togglePip(); };
+    corner.appendChild(b);
+  }
+  const inPip = v => v && (document.pictureInPictureElement === v || v.webkitPresentationMode === 'picture-in-picture');
+  function enterPip(v) {
+    if (v.requestPictureInPicture && document.pictureInPictureEnabled) return v.requestPictureInPicture();
+    if (v.webkitSetPresentationMode) { v.webkitSetPresentationMode('picture-in-picture'); return Promise.resolve(); }
+    return Promise.reject(new Error('pip'));
+  }
+  function exitPip(v) {
+    if (document.pictureInPictureElement) return document.exitPictureInPicture().catch(() => {});
+    if (v && v.webkitSetPresentationMode) v.webkitSetPresentationMode('inline');
+    return Promise.resolve();
+  }
+  async function togglePip() {
+    if (!media) return;
+    if (inPip(pipV) || inPip(media.tagName === 'VIDEO' ? media : null)) { exitPip(inPip(pipV) ? pipV : media); return; }
+    try {
+      if (media.tagName === 'VIDEO' && media.videoWidth > 0) await enterPip(media);
+      else await artPip();
+    } catch (e) { toast('نافذة ضمن النافذة غير متاحة في هذا المتصفح'); }
+  }
+  function loadArt() {
+    if (pipArtFor === cur) return; pipArtFor = cur; pipArt = null;
+    const it = cur, t = thumbOf(cur), logo = (curCh && (curCh.art || curCh.logo)) || '';
+    const tryImg = (src, next) => { if (!src) { next && next(); return; } const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => { if (pipArtFor === it) pipArt = i; }; i.onerror = () => next && next(); i.src = src; };
+    tryImg(t, () => tryImg(logo));
+  }
+  function drawPip(g, W, H) {
+    const col = getComputedStyle(document.documentElement).getPropertyValue('--pc').trim() || '#18a558';
+    const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, col); bg.addColorStop(1, '#0b0f14');
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    loadArt();
+    const box = H * .6, x = (W - box) / 2, y = H * .08;
+    if (pipArt) {
+      const r = Math.min(box / pipArt.naturalWidth, box / pipArt.naturalHeight), w = pipArt.naturalWidth * r, h = pipArt.naturalHeight * r;
+      g.save(); g.beginPath(); g.roundRect ? g.roundRect(x, y, box, box, 28) : g.rect(x, y, box, box); g.clip();
+      g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(x, y, box, box);
+      g.drawImage(pipArt, x + (box - w) / 2, y + (box - h) / 2, w, h); g.restore();
+    }
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.direction = 'rtl';
+    g.font = `bold ${Math.round(H * .065)}px MajdCustomFont, Tahoma, sans-serif`;
+    let title = (cur && cur.title) || ''; while (title.length > 4 && g.measureText(title).width > W * .9) title = title.slice(0, -2);
+    if (title !== ((cur && cur.title) || '')) title += '…';
+    g.fillText(title, W / 2, H * .78);
+    g.globalAlpha = .75; g.font = `${Math.round(H * .045)}px MajdCustomFont, Tahoma, sans-serif`;
+    g.fillText((curCh && curCh.name) || '', W / 2, H * .86); g.globalAlpha = 1;
+    const d = media && media.duration, c = media && media.currentTime;
+    g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(W * .08, H * .92, W * .84, 6);
+    if (d && isFinite(d)) { g.fillStyle = '#fff'; g.fillRect(W * .92 - W * .84 * (c / d), H * .92, W * .84 * (c / d), 6); }
+  }
+  async function artPip() {
+    endArtPip();
+    const W = 640, H = 640, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'); drawPip(g, W, H);
+    if (!c.captureStream) throw new Error('no stream');
+    const v = document.createElement('video'); pipV = v;
+    v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.disableRemotePlayback = true;
+    v.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;bottom:0;left:0';
+    document.body.appendChild(v);
+    v.srcObject = c.captureStream(10);
+    pipTimer = setInterval(() => drawPip(g, W, H), 250);
+    v.addEventListener('pause', () => { if (pipV === v && inPip(v) && media && !media.paused) { if (media.isYT) ytWant = false; media.pause(); } });
+    v.addEventListener('play', () => { if (pipV === v && media && media.paused) { if (media.isYT) ytWant = true; media.play().catch(() => {}); } });
+    const leave = () => setTimeout(() => { if (pipV === v && !inPip(v)) endArtPip(); }, 300);
+    v.addEventListener('leavepictureinpicture', leave);
+    v.addEventListener('webkitpresentationmodechanged', leave);
+    await v.play();
+    if (media && media.paused) v.pause();
+    await enterPip(v);
+  }
+  function endArtPip() {
+    if (pipTimer) { clearInterval(pipTimer); pipTimer = null; }
+    if (pipV) { const v = pipV; pipV = null; try { v.srcObject && v.srcObject.getTracks().forEach(t => t.stop()); } catch (e) {} v.remove(); }
+  }
+  function syncPip(paused) {
+    if (!pipV || !inPip(pipV)) return;
+    if (paused && !pipV.paused) pipV.pause(); else if (!paused && pipV.paused) pipV.play().catch(() => {});
   }
 
   function stopMedia() {
@@ -732,6 +806,7 @@
   };
   api.minimize = function () { sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); if (cur) mini.classList.add('show'); };
   api.close = function () {
+    if (inPip(pipV)) exitPip(pipV); endArtPip();
     stopMedia(); token++; fileCache = null;
     if (blobUrl) { URL.revokeObjectURL(blobUrl); blobUrl = null; }
     screen.innerHTML = ''; cur = null; curCh = null;
