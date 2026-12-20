@@ -511,7 +511,7 @@
     const tk = token;
     leaveFs();
     screen.className = 'mp-screen loading paused' + (kind === 'audio' ? ' audio' : '');
-    screen.innerHTML = `<video playsinline preload="metadata" disablepictureinpicture disableremoteplayback controlslist="nodownload noplaybackrate noremoteplayback nofullscreen" draggable="false"></video>
+    screen.innerHTML = `<video playsinline preload="metadata" controlslist="nodownload noplaybackrate nofullscreen" draggable="false"></video>
       <div class="mp-art"><div class="glow"></div><div class="grain"></div><div class="stage"><span class="ring"></span><span class="ring r2"></span><span class="halo"></span><div class="disc"><img alt=""></div></div><div class="mp-eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
       <div class="mp-big"><i class="fa-solid fa-play"></i></div><div class="mp-spin"></div>
       <div class="mp-flash l"></div><div class="mp-flash r"></div>
@@ -548,6 +548,23 @@
     });
     const mute = $('mpMute');
     mute.onclick = () => { media.muted = !media.muted; mute.innerHTML = `<i class="fa-solid fa-volume-${media.muted ? 'xmark' : 'high'}"></i>`; };
+    // نافذة ضمن النافذة والإرسال للتلفزيون: أزرار في الزاوية بدل قائمة الضغط المطوّل الممنوعة
+    const corner = screen.querySelector('.mp-corner'), vEl = media;
+    const addBtn = (id, label, icon, fn) => { const b = document.createElement('button'); b.id = id; b.setAttribute('aria-label', label); b.title = label; b.innerHTML = `<i class="fa-solid ${icon}"></i>`; b.onclick = fn; corner.appendChild(b); return b; };
+    if (kind !== 'audio' && document.pictureInPictureEnabled && vEl.requestPictureInPicture) {
+      const pip = addBtn('mpPip', 'نافذة ضمن النافذة', 'fa-clone', () => { (document.pictureInPictureElement === vEl ? document.exitPictureInPicture() : vEl.requestPictureInPicture()).catch(() => toast('نافذة ضمن النافذة غير متاحة الآن')); });
+      vEl.addEventListener('loadedmetadata', () => { if (!vEl.videoWidth) pip.remove(); });
+    } else if (kind !== 'audio' && vEl.webkitSupportsPresentationMode && vEl.webkitSupportsPresentationMode('picture-in-picture')) {
+      addBtn('mpPip', 'نافذة ضمن النافذة', 'fa-clone', () => vEl.webkitSetPresentationMode(vEl.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture'));
+    }
+    if (vEl.remote && vEl.remote.prompt) {
+      const cast = addBtn('mpCast', 'الإرسال للتلفزيون', 'fa-tv', () => vEl.remote.prompt().catch(e => { if (e && e.name !== 'AbortError') toast('ما فيه أجهزة تلفزيون متاحة'); }));
+      vEl.remote.watchAvailability(a => { cast.hidden = !a; }).catch(() => {});
+    } else if (window.WebKitPlaybackTargetAvailabilityEvent) {
+      const cast = addBtn('mpCast', 'الإرسال للتلفزيون (AirPlay)', 'fa-tv', () => vEl.webkitShowPlaybackTargetPicker());
+      cast.hidden = true;
+      vEl.addEventListener('webkitplaybacktargetavailabilitychanged', e => { cast.hidden = e.availability !== 'available'; });
+    }
     const full = $('mpFull');
     if (full) full.onclick = () => { const el = screen; if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => { media.webkitEnterFullscreen && media.webkitEnterFullscreen(); }); else if (media.webkitEnterFullscreen) media.webkitEnterFullscreen(); };
     mediaSession();
