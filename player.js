@@ -169,7 +169,11 @@
     return m ? m[1] : null;
   }
   function driveId(url) { const m = String(url || '').match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([\w-]+)/); return m ? m[1] : null; }
-  function direct(url) { const id = driveId(url); return id ? 'https://drive.google.com/uc?export=download&id=' + id : (url || ''); }
+  // نسخ ملفات Catbox على GitHub (تنسخ تلقائيًا كل 3 ساعات، media-map.json): نشغّل النسخة السريعة لو موجودة
+  let MIRROR = {};
+  fetch('media-map.json?_=' + Math.floor(Date.now() / 6e5)).then(r => r.ok ? r.json() : {}).then(m => { MIRROR = m || {}; }).catch(() => {});
+  const mirror = url => (url && MIRROR[url.trim()]) || url;
+  function direct(url) { const id = driveId(url); return id ? 'https://drive.google.com/uc?export=download&id=' + id : mirror(url || ''); }
   const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus)(?:[?#]|$)/i;
   const VIDEO_EXT = /\.(mp4|m4v|webm|mov)(?:[?#]|$)/i;
   const safeName = t => (t || 'شارة').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, '-');
@@ -384,7 +388,7 @@
         end(c.toDataURL('image/jpeg', .75));
       } catch (e) { end('raw'); }
     };
-    v.src = url;
+    v.src = mirror(url);
   }
   function grabFrame(url) {
     const f = frames.get(url);
@@ -873,7 +877,7 @@
   // إلغاء اللقطات اللي ما بدأت بعد (عند الخروج من القناة) حتى ما تزحم الشبكة والجوال
   api.busy = busy;
   api.cancelFrames = () => { frameQueue.splice(0).forEach(([url]) => frames.delete(url)); };
-  api.rawFrame = item => { const dv = directVideo(item); return dv && frames.get(dv) === 'raw' ? dv : ''; };
+  api.rawFrame = item => { const dv = directVideo(item); return dv && frames.get(dv) === 'raw' ? mirror(dv) : ''; };
   api.noThumb = img => { noThumb.add(img.getAttribute('src')); img.parentNode && img.parentNode.classList.remove('th'); img.remove(); };
   api.refreshFav = paintFav;
   api.proxy = DRIVE_PROXY;   // سكربت قوقل (يُستخدم أيضًا لجلب صور حسابات فريق العمل)
