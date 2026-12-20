@@ -24,7 +24,8 @@
 .mp-head h3{font-size:1.08rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mp-head small{display:block;color:var(--muted);font-size:.78rem;margin-top:2px}
 
-.mp-screen{position:relative;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:#000;user-select:none;-webkit-user-select:none}
+.mp-screen{position:relative;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:#000;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.mp-screen video{-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none}
 .mp-screen video,.mp-screen iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
 .mp-screen.audio{aspect-ratio:auto;height:min(56dvh,440px);margin:0 auto;background:linear-gradient(160deg,color-mix(in srgb,var(--pc) 85%,#fff) 0%,var(--pc) 45%,color-mix(in srgb,var(--pc) 45%,#000) 100%)}
 .mp-screen.audio video{opacity:0;pointer-events:none}
@@ -159,6 +160,8 @@
   const sheet = $('mpSheet'), mini = $('mpMini'), screen = $('mpScreen'), ctrl = $('mpCtrl');
   let cur = null, curCh = null, media = null, blobUrl = null, mode = null, token = 0;
   const api = { onFav: null, isFav: () => false, onChange: null };
+  // التشغيل التلقائي عند الفتح (البحث في الرئيسية يقدر يفتح الشارة بدون تشغيل حسب الإعدادات)
+  let autoplay = true;
 
   /* ---------- أدوات الروابط ---------- */
   function ytId(url) {
@@ -508,7 +511,7 @@
     const tk = token;
     leaveFs();
     screen.className = 'mp-screen loading paused' + (kind === 'audio' ? ' audio' : '');
-    screen.innerHTML = `<video playsinline preload="metadata"></video>
+    screen.innerHTML = `<video playsinline preload="metadata" disablepictureinpicture disableremoteplayback controlslist="nodownload noplaybackrate noremoteplayback nofullscreen" draggable="false"></video>
       <div class="mp-art"><div class="glow"></div><div class="grain"></div><div class="stage"><span class="ring"></span><span class="ring r2"></span><span class="halo"></span><div class="disc"><img alt=""></div></div><div class="mp-eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
       <div class="mp-big"><i class="fa-solid fa-play"></i></div><div class="mp-spin"></div>
       <div class="mp-flash l"></div><div class="mp-flash r"></div>
@@ -548,7 +551,7 @@
     const full = $('mpFull');
     if (full) full.onclick = () => { const el = screen; if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => { media.webkitEnterFullscreen && media.webkitEnterFullscreen(); }); else if (media.webkitEnterFullscreen) media.webkitEnterFullscreen(); };
     mediaSession();
-    media.play().catch(() => paintPlay());
+    if (autoplay) media.play().catch(() => paintPlay());
     paintTime(); paintPlay();
     return media;
   }
@@ -576,9 +579,9 @@
         // نفس تضمين «شارات دراما المجد» (youtube.com وليس youtube-nocookie): يحمل حساب يوتيوب المسجّل في المتصفح،
         // وهذا اللي يخلي التشغيل يكمّل في الخلفية بعد الخروج من الموقع أو قفل الشاشة
         videoId: yt, host: 'https://www.youtube.com',
-        playerVars: { autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1, enablejsapi: 1, origin: location.origin },
+        playerVars: { autoplay: autoplay ? 1 : 0, rel: 0, modestbranding: 1, playsinline: 1, enablejsapi: 1, origin: location.origin },
         events: {
-          onReady: () => { if (tk !== token) return; media = ytAdapter(player); media.playbackRate = rates[rateIdx]; media.loop = $('mpLoop').classList.contains('on'); screen.classList.remove('loading'); player.playVideo(); paintTime(); paintPlay(); },
+          onReady: () => { if (tk !== token) return; media = ytAdapter(player); media.playbackRate = rates[rateIdx]; media.loop = $('mpLoop').classList.contains('on'); screen.classList.remove('loading'); if (autoplay) player.playVideo(); paintTime(); paintPlay(); },
           onStateChange: e => {
             if (tk !== token) return;
             // التشغيل في الخلفية: المتصفح يوقف فيديو يوتيوب عند قفل الشاشة أو الخروج، فنعيد تشغيله إذا كان المستخدم مشغّله
@@ -693,8 +696,9 @@
   $('mpLoop').onclick = () => { const b = $('mpLoop'); b.classList.toggle('on'); if (media) media.loop = b.classList.contains('on'); toast(b.classList.contains('on') ? 'التكرار مفعّل' : 'التكرار متوقف'); };
 
   /* ---------- الواجهة العامة ---------- */
-  api.open = function (item, ch) {
+  api.open = function (item, ch, opts) {
     if (!cur || cur !== item) {
+      autoplay = !(opts && opts.autoplay === false);
       stopMedia(); fileCache = null;
       cur = item; curCh = ch || null;
       document.documentElement.style.setProperty('--pc', (ch && ch.c) || '#18a558');
@@ -720,6 +724,7 @@
   };
   api.current = () => cur;
   api.isPlaying = () => !!(media && !media.paused);
+  api.toggle = () => { toggle(); };
   api.toast = toast;
   api.ytId = ytId;
   api.kindOf = kindOf;
@@ -757,6 +762,13 @@
     if (e.key === 'Escape') api.minimize();
     else if (e.key === ' ' && e.target === document.body) { e.preventDefault(); toggle(); }
   });
+
+  // منع قائمة الفيديو (الضغط المطوّل في الجوال / الزر الأيمن في اللابتوب): تنزيل الفيديو، نسخ الإطار، نافذة ضمن النافذة...
+  // التحميل متاح من زري MP4 وMP3 في المشغل
+  const noMenu = e => { if (e.target.closest && e.target.closest('video, .mp-screen, .mp-mini, .pl')) { e.preventDefault(); e.stopPropagation(); return false; } };
+  document.addEventListener('contextmenu', noMenu, true);
+  document.addEventListener('dragstart', noMenu, true);
+  screen.addEventListener('contextmenu', e => e.preventDefault());
 
   window.MajdPlayer = api;
 })();
