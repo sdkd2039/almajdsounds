@@ -38,6 +38,42 @@ def asset_name(url):
     host = urllib.parse.urlparse(url).netloc.split('.')[0]
     return f'{host}-{base}'
 
+VER = 2   # ارفع الرقم لو تغيرت طريقة التجهيز عشان تنعاد كل الملفات
+THUMBS = 'media/thumbs'
+VF = "scale='if(gt(iw,ih),min(1280,iw),-2)':'if(gt(iw,ih),-2,min(1280,ih))'"
+
+def probe(path):
+    r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=bit_rate:stream=codec_type,codec_name,width,height',
+                        '-of', 'json', path], capture_output=True, text=True)
+    try: return json.loads(r.stdout)
+    except Exception: return {}
+
+def prepare(path, name):
+    """فيديو: 720p بمعدل بيانات خفيف (~1.5–2.5 ميغابت) والفهرس في أول الملف (faststart) عشان يبدأ بسرعة وما يهنق.
+    يرجع (مسار الملف الجاهز، اسم الأصل، مسار الصورة المصغرة أو None)."""
+    info = probe(path)
+    streams = info.get('streams', [])
+    v = next((x for x in streams if x.get('codec_type') == 'video' and x.get('codec_name') not in ('mjpeg', 'png')), None)
+    thumb = None
+    if not v:
+        return path, name, None   # صوت: يبقى مثل ما هو
+    out = path + '.web.mp4'
+    r = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', path, '-map', '0:v:0', '-map', '0:a:0?', '-vf', VF,
+                        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-maxrate', '2500k', '-bufsize', '5000k',
+                        '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-level', '4.0',
+                        '-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-movflags', '+faststart', out])
+    if r.returncode != 0 or not os.path.exists(out):
+        print('  transcode failed, keeping original'); out = path
+    os.makedirs(THUMBS, exist_ok=True)
+    tp = os.path.join(THUMBS, os.path.splitext(name)[0] + '.jpg')
+    for ss in ('1.5', '0'):
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', ss, '-i', out, '-frames:v', '1', '-vf', 'scale=360:-2', '-q:v', '5', tp])
+        if os.path.exists(tp) and os.path.getsize(tp) > 500: thumb = tp; break
+    return out, os.path.splitext(name)[0] + '.mp4', thumb
+
+def save(mp):
+    json.dump(mp, open(MAP, 'w', encoding='utf-8'), ensure_ascii=False, indent=0, sort_keys=True)
+
 def main():
     mp = {}
     if os.path.exists(MAP):
@@ -46,31 +82,38 @@ def main():
         subprocess.run(['gh', 'release', 'create', TAG, '--title', 'ملفات الشارات', '--notes',
                         'نسخ تلقائية من ملفات الشارات (Catbox) للتشغيل السريع. لا تحذف هذا الإصدار.'], check=True)
     links = sheet_links()
-    todo = [u for u in links if u not in mp]
-    print(f'{len(links)} links, {len(todo)} new')
+    todo = [u for u in links if not (isinstance(mp.get(u), dict) and mp[u].get('v', 0) >= VER)]
+    print(f'{len(links)} links, {len(todo)} to prepare')
     done = 0
     for url in todo:
         name = asset_name(url)
         path = os.path.join('/tmp', name)
+        out = None
         try:
             print('downloading', url, flush=True)
             r = subprocess.run(['curl', '-fL', '--retry', '4', '--retry-delay', '5', '--max-time', '1800',
                                 '-A', 'Mozilla/5.0', '-o', path, url])
             if r.returncode != 0 or not os.path.exists(path) or os.path.getsize(path) < 1024:
                 print('  download failed'); continue
-            if os.path.getsize(path) > MAX:
+            out, aname, thumb = prepare(path, name)
+            if os.path.getsize(out) > MAX:
                 print('  too big, skipped'); continue
-            subprocess.run(['gh', 'release', 'upload', TAG, path, '--clobber'], check=True)
-            mp[url] = f'https://github.com/{REPO}/releases/download/{TAG}/{name}'
+            up = os.path.join('/tmp', 'up', aname); os.makedirs(os.path.dirname(up), exist_ok=True)
+            os.replace(out, up); out = up
+            subprocess.run(['gh', 'release', 'upload', TAG, up, '--clobber'], check=True)
+            e = {'src': f'https://github.com/{REPO}/releases/download/{TAG}/{aname}', 'v': VER}
+            if thumb: e['thumb'] = thumb
+            print(f'  ok {os.path.getsize(up)//1024} KB', flush=True)
+            mp[url] = e
             done += 1
-            # نحفظ أول بأول عشان لو انقطع التشغيل ما نعيد كل شي
-            json.dump(mp, open(MAP, 'w', encoding='utf-8'), ensure_ascii=False, indent=0, sort_keys=True)
-        except Exception as e:
-            print('  failed:', e)
+            save(mp)
+        except Exception as ex:
+            print('  failed:', ex)
         finally:
-            if os.path.exists(path): os.remove(path)
-    json.dump(mp, open(MAP, 'w', encoding='utf-8'), ensure_ascii=False, indent=0, sort_keys=True)
-    print('mirrored', done)
+            for f in (path, out):
+                if f and os.path.exists(f): os.remove(f)
+    save(mp)
+    print('prepared', done)
 
 if __name__ == '__main__':
     main()

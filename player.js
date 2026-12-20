@@ -171,9 +171,12 @@
   function driveId(url) { const m = String(url || '').match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([\w-]+)/); return m ? m[1] : null; }
   // نسخ ملفات Catbox على GitHub (تنسخ تلقائيًا كل 3 ساعات، media-map.json): نشغّل النسخة السريعة لو موجودة
   let MIRROR = {};
-  fetch('media-map.json?_=' + Math.floor(Date.now() / 6e5)).then(r => r.ok ? r.json() : {}).then(m => { MIRROR = m || {}; }).catch(() => {});
-  const mirror = url => (url && MIRROR[url.trim()]) || url;
-  function direct(url) { const id = driveId(url); return id ? 'https://drive.google.com/uc?export=download&id=' + id : mirror(url || ''); }
+  fetch('media-map.json?_=' + Math.floor(Date.now() / 6e5)).then(r => r.ok ? r.json() : {}).then(m => { MIRROR = m || {}; api.onMirror && api.onMirror(); }).catch(() => {});
+  const mEntry = url => url && MIRROR[url.trim()];
+  const mirror = url => { const e = mEntry(url); return (typeof e === 'string' ? e : e && e.src) || url; };
+  // orig: الرابط الأصلي (للتحميل والتحويل لـ MP3) · direct: الأسرع للتشغيل
+  function orig(url) { const id = driveId(url); return id ? 'https://drive.google.com/uc?export=download&id=' + id : (url || ''); }
+  function direct(url) { return driveId(url) ? orig(url) : mirror(orig(url)); }
   const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|opus)(?:[?#]|$)/i;
   const VIDEO_EXT = /\.(mp4|m4v|webm|mov)(?:[?#]|$)/i;
   const safeName = t => (t || 'شارة').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, '-');
@@ -182,7 +185,7 @@
 
   /* ---------- أزرار التحميل ---------- */
   function setButtons(kind) {
-    const mp4 = $('mpMp4'), mp3 = $('mpMp3'), file = blobUrl || direct(cur && cur.file);
+    const mp4 = $('mpMp4'), mp3 = $('mpMp3'), file = blobUrl || orig(cur && cur.file);
     const name = safeName(cur && cur.title);
     mp3.querySelector('span').textContent = 'تحميل MP3';
     mp3.classList.remove('busy'); mp3.removeAttribute('target');
@@ -197,7 +200,7 @@
     mp3.classList.remove('off');
     if (kind === 'unknown') {
       mp4.classList.add('off'); mp4.removeAttribute('href');
-      mp3.href = direct(cur.file); mp3.removeAttribute('download'); mp3.target = '_blank'; delete mp3.dataset.convert;
+      mp3.href = orig(cur.file); mp3.removeAttribute('download'); mp3.target = '_blank'; delete mp3.dataset.convert;
       mp3.querySelector('span').textContent = 'تحميل الملف'; return;
     }
     if (kind === 'video') {
@@ -269,7 +272,7 @@
   }
 
   async function convertToMp3(btn) {
-    const label = btn.querySelector('span'), item = cur, src = blobUrl || direct(item.file);
+    const label = btn.querySelector('span'), item = cur, src = blobUrl || orig(item.file);
     const say = t => { if (cur === item) label.textContent = t; };
     btn.classList.add('busy');
     try {
@@ -348,6 +351,7 @@
     const y = ytId(item.video), d = driveId(item.file);
     const u = y ? 'https://i.ytimg.com/vi/' + y + '/hqdefault.jpg' : d ? 'https://drive.google.com/thumbnail?id=' + d + '&sz=w400' : '';
     if (u) return noThumb.has(u) ? '' : u;
+    const me = mEntry(item.file); if (me && me.thumb) return me.thumb;   // صورة جاهزة من نسخة GitHub
     const dv = directVideo(item), f = dv && frames.get(dv);
     return typeof f === 'string' && f !== 'raw' ? f : '';
   }

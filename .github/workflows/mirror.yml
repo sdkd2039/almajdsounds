@@ -18,16 +18,18 @@ jobs:
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
+      - name: تثبيت ffmpeg
+        run: which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - name: نسخ الملفات الجديدة
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 tools/mirror.py
       - name: حفظ الخريطة
         run: |
-          if [ -n "$(git status --porcelain media-map.json)" ]; then
+          if [ -n "$(git status --porcelain media-map.json media)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-            git add media-map.json
+            git add media-map.json media
             git commit -m "تحديث روابط الشارات المنسوخة"
             git pull --rebase -q || true
             git push

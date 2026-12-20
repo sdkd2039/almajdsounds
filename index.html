@@ -395,7 +395,7 @@ footer{margin-top:28px;padding:20px 0 10px;border-top:1px solid var(--line);text
     </div>
   </div>
 </div>
-<script src="player.js?v=33"></script>
+<script src="player.js?v=34"></script>
 
 <script>
 {
@@ -784,6 +784,7 @@ function paintNow(){
   });
 }
 P.onChange=()=>{paintNow();flushVids();if(!$('#hsPanel').hidden)renderSearch()};
+P.onMirror=()=>{renderList();if(!$('#hsPanel').hidden)renderSearch()};
 function toggleFav(id){favs.has(id)?favs.delete(id):favs.add(id);store.set('sounds-favs',[...favs]);P.refreshFav();renderList();P.toast(favs.has(id)?'أُضيفت إلى المفضلة':'أُزيلت من المفضلة')}
 
 /* الأحداث */
