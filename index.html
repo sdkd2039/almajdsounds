@@ -395,7 +395,7 @@ footer{margin-top:28px;padding:20px 0 10px;border-top:1px solid var(--line);text
     </div>
   </div>
 </div>
-<script src="player.js?v=29"></script>
+<script src="player.js?v=30"></script>
 
 <script>
 {
@@ -530,8 +530,13 @@ const frameIO='IntersectionObserver' in window?new IntersectionObserver(es=>es.f
 // فيديوهات اللقطات (راديو دال وغيرها): ما يبدأ تحميلها إلا لما تقرب من الشاشة، بدل مئات الفيديوهات دفعة وحدة
 const vidIO='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(e=>{
   if(!e.isIntersecting)return; vidIO.unobserve(e.target);
-  const v=e.target; if(!v.dataset.src||!st.ch)return; v.preload='metadata'; v.src=v.dataset.src; v.removeAttribute('data-src');
+  const v=e.target; if(!v.dataset.src||!st.ch)return;
+  if(P.busy&&P.busy()){vidWait.add(v);return}   // المشغل شغال: نأجل تحميل اللقطة لين يوقف
+  loadVid(v);
 }),{rootMargin:'300px'}):null;
+const vidWait=new Set();
+function loadVid(v){if(!v.dataset.src)return;v.preload='metadata';v.src=v.dataset.src;v.removeAttribute('data-src')}
+function flushVids(){if(P.busy&&P.busy())return;vidWait.forEach(v=>{if(v.isConnected)loadVid(v)});vidWait.clear()}
 function watchList(){
   document.querySelectorAll('#list .pl.pend').forEach(b=>frameIO&&frameIO.observe(b));
   document.querySelectorAll('#list video[data-src]').forEach(v=>{if(vidIO)vidIO.observe(v);else{v.preload='metadata';v.src=v.dataset.src;v.removeAttribute('data-src')}});
@@ -761,7 +766,24 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&setSheet.classList.contains(
 const P=window.MajdPlayer;
 P.isFav=d=>favs.has(d.id);
 P.onFav=d=>toggleFav(d.id);
-P.onChange=()=>{renderList();renderSearch()};
+// تحديث حالة التشغيل في القائمة بدون إعادة رسمها كاملة (إعادة الرسم كانت تعيد تحميل لقطات الفيديو مع كل تشغيل/إيقاف وتسبب تقطيع)
+function paintNow(){
+  if(!st.ch)return;
+  const cur=P.current(),playing=P.isPlaying();
+  document.querySelectorAll('#list .item').forEach(el=>{
+    const d=el.dataset.open===(cur&&cur.id)?cur:null,was=el.classList.contains('now'),wasP=el.classList.contains('playing');
+    const isNow=!!d,isP=isNow&&playing;
+    // صورة غلاف جديدة (من ملف MP3) للشارة الحالية: نعيد رسم دائرتها فقط
+    if(d&&P.thumb(d)&&!el.querySelector('.pl img')){const b=el.querySelector('.pl');if(b)b.outerHTML=circle(d);el.classList.add('now');el.classList.toggle('playing',isP);return}
+    if(was===isNow&&wasP===isP)return;
+    el.classList.toggle('now',isNow);el.classList.toggle('playing',isP);
+    const pl=el.querySelector('.pl');if(!pl)return;
+    const old=pl.querySelector(':scope > .eqi, :scope > i');
+    const ic=isP?'<span class="eqi" aria-hidden="true"><i></i><i></i><i></i><i></i></span>':'<i class="fa-solid fa-play"></i>';
+    if(old)old.outerHTML=ic;else pl.insertAdjacentHTML('beforeend',ic);
+  });
+}
+P.onChange=()=>{paintNow();flushVids();if(!$('#hsPanel').hidden)renderSearch()};
 function toggleFav(id){favs.has(id)?favs.delete(id):favs.add(id);store.set('sounds-favs',[...favs]);P.refreshFav();renderList();P.toast(favs.has(id)?'أُضيفت إلى المفضلة':'أُزيلت من المفضلة')}
 
 /* الأحداث */

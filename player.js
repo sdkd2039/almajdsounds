@@ -354,19 +354,26 @@
     if (!f || ytId(item.video) || driveId(f) || kindOf(f) === 'audio') return '';
     return kindOf(f) === 'video' || !/\.[a-z0-9]{2,4}(?:[?#]|$)/i.test(f.split('/').pop()) ? f : '';
   }
-  const frameQueue = []; let frameBusy = 0;
+  const frameQueue = []; let frameBusy = 0; const frameActive = new Set();
+  // مشغّل ملف مباشر (Catbox وغيره) شغال أو يحمّل: نوقف تحميل لقطات القائمة عشان ما تزاحمه على النت وتسبب تقطيع
+  const busy = () => !!(media && !media.isYT && (!media.paused || screen.classList.contains('loading')));
   function frameNext() {
-    if (frameBusy >= 2 || !frameQueue.length) return;
+    while (frameBusy < 2 && frameQueue.length && !busy()) frameOne();
+  }
+  function frameOne() {
     frameBusy++;
-    const [url, done] = frameQueue.shift();
+    const job = frameQueue.shift(), [url, done] = job;
     const v = document.createElement('video');
-    v.muted = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
+    v.muted = true; v.playsInline = true; v.preload = 'metadata'; v.crossOrigin = 'anonymous';
     let fin = false;
+    const stop = () => { clearTimeout(t); v.onerror = v.onloadedmetadata = v.onseeked = null; v.removeAttribute('src'); try { v.load(); } catch (e) {} frameActive.delete(a); frameBusy--; };
     const end = r => {
-      if (fin) return; fin = true; clearTimeout(t);
-      v.removeAttribute('src'); try { v.load(); } catch (e) {}
-      frames.set(url, r); done(r); frameBusy--; frameNext();
+      if (fin) return; fin = true; stop();
+      frames.set(url, r); done(r); frameNext();
     };
+    // إيقاف مؤقت (بدأ التشغيل): نرجّع اللقطة للطابور بدل ما نعتبرها فاشلة
+    const a = { abort: () => { if (fin) return; fin = true; stop(); frameQueue.unshift(job); } };
+    frameActive.add(a);
     const t = setTimeout(() => end('raw'), 15000);
     v.onerror = () => end('raw');
     v.onloadedmetadata = () => { if (!v.videoWidth) { end(null); return; } v.currentTime = Math.min(1.5, (v.duration || 3) / 3); };
@@ -442,6 +449,7 @@
   function paintPlay() {
     const paused = !media || media.paused;
     syncPip(paused);
+    if (busy()) frameActive.forEach(a => a.abort()); else frameNext();
     screen.classList.toggle('paused', paused);
     const ic = `<i class="fa-solid fa-${paused ? 'play' : 'pause'}"></i>`;
     $('mpPlay').innerHTML = ic; $('mpMiniPlay').innerHTML = ic;
@@ -807,6 +815,7 @@
   api.minimize = function () { sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); if (cur) mini.classList.add('show'); };
   api.close = function () {
     if (inPip(pipV)) exitPip(pipV); endArtPip();
+    setTimeout(frameNext, 0);
     stopMedia(); token++; fileCache = null;
     if (blobUrl) { URL.revokeObjectURL(blobUrl); blobUrl = null; }
     screen.innerHTML = ''; cur = null; curCh = null;
@@ -824,6 +833,7 @@
   api.canFrame = item => !!directVideo(item) && !frames.has(directVideo(item));
   api.frame = item => { const dv = directVideo(item); return dv ? grabFrame(dv) : Promise.resolve(null); };
   // إلغاء اللقطات اللي ما بدأت بعد (عند الخروج من القناة) حتى ما تزحم الشبكة والجوال
+  api.busy = busy;
   api.cancelFrames = () => { frameQueue.splice(0).forEach(([url]) => frames.delete(url)); };
   api.rawFrame = item => { const dv = directVideo(item); return dv && frames.get(dv) === 'raw' ? dv : ''; };
   api.noThumb = img => { noThumb.add(img.getAttribute('src')); img.parentNode && img.parentNode.classList.remove('th'); img.remove(); };
