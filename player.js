@@ -638,8 +638,16 @@
       }
       return;
     }
-    attach(direct(item.file), known || 'video');
-    bufferFull(direct(item.file), tk);
+    const src = direct(item.file), orig = (item.file || '').trim();
+    const m = attach(src, known || 'video');
+    // لو النسخة على GitHub ما اشتغلت في هذا المتصفح نرجع للرابط الأصلي تلقائيًا
+    if (m && src !== orig) m.addEventListener('error', () => {
+      if (tk !== token || media !== m || m.dataset.fb) return;
+      m.dataset.fb = '1'; const t = m.currentTime || 0;
+      m.addEventListener('loadedmetadata', () => { try { m.currentTime = t; } catch (e) {} if (autoplay) m.play().catch(() => paintPlay()); }, { once: true });
+      m.src = orig;
+    });
+    bufferFull(src, tk);
   }
 
   /* ---------- تحميل الملف كامل في الخلفية (Catbox وغيره) ----------
