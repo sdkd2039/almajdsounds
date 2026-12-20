@@ -464,7 +464,7 @@
     $('mpCur').textContent = fmt(c); $('mpDur').textContent = fmt(d);
     try { const b = media.buffered; if (b.length && d) $('mpBuf').style.width = (b.end(b.length - 1) / d * 100) + '%'; } catch (e) {}
   }
-  const toggle = () => { if (!media) return; if (media.isYT) ytWant = media.paused; media.paused ? media.play().catch(() => {}) : media.pause(); };
+  const toggle = () => { if (!media) return; wasPaused = !media.paused; if (media.isYT) ytWant = media.paused; media.paused ? media.play().catch(() => {}) : media.pause(); };
   const seekBy = s => { if (media && isFinite(media.duration)) media.currentTime = Math.max(0, Math.min(media.duration, media.currentTime + s)); };
   function flash(side, text) { const el = screen.querySelector('.mp-flash.' + side); if (!el) return; el.textContent = text; el.classList.add('on'); clearTimeout(el.t); el.t = setTimeout(() => el.classList.remove('on'), 500); }
 
@@ -520,7 +520,7 @@
     const tk = token;
     leaveFs();
     screen.className = 'mp-screen loading paused' + (kind === 'audio' ? ' audio' : '');
-    screen.innerHTML = `<video playsinline preload="metadata" disableremoteplayback controlslist="nodownload noplaybackrate noremoteplayback nofullscreen" draggable="false"></video>
+    screen.innerHTML = `<video playsinline preload="auto" disableremoteplayback controlslist="nodownload noplaybackrate noremoteplayback nofullscreen" draggable="false"></video>
       <div class="mp-art"><div class="glow"></div><div class="grain"></div><div class="stage"><span class="ring"></span><span class="ring r2"></span><span class="halo"></span><div class="disc"><img alt=""></div></div><div class="mp-eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
       <div class="mp-big"><i class="fa-solid fa-play"></i></div><div class="mp-spin"></div>
       <div class="mp-flash l"></div><div class="mp-flash r"></div>
@@ -635,7 +635,43 @@
       return;
     }
     attach(direct(item.file), known || 'video');
+    bufferFull(direct(item.file), tk);
   }
+
+  /* ---------- تحميل الملف كامل في الخلفية (Catbox وغيره) ----------
+     التشغيل يبدأ فورًا من الرابط، وبالتوازي نحمّل الملف كامل للذاكرة. أول ما يقف الفيديو للتحميل (تهنيق)
+     نحوّله للنسخة المحمّلة من نفس الثانية، فيكمل بدون أي توقف لين النهاية */
+  let bufCtl = null;
+  async function bufferFull(url, tk) {
+    if (!/^https?:/i.test(url) || /youtu|drive\.google/i.test(url)) return;
+    const ctl = new AbortController(); bufCtl = ctl;
+    try {
+      const r = await fetch(url, { signal: ctl.signal, mode: 'cors', cache: 'force-cache' });
+      if (!r.ok) return;
+      const len = +r.headers.get('content-length') || 0;
+      if (len > 200e6) { ctl.abort(); return; }   // ملف ضخم: نكتفي بالتشغيل المباشر
+      const blob = await r.blob();
+      if (tk !== token || !media || media.isYT) return;
+      const bu = URL.createObjectURL(blob);
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+      blobUrl = bu;
+      const swap = () => {
+        if (tk !== token || !media || media.isYT || media.src === bu) return;
+        const t = media.currentTime || 0, play = !media.paused || (screen.classList.contains('loading') && autoplay && !wasPaused);
+        const m = media;
+        m.addEventListener('loadedmetadata', () => {
+          if (m !== media) return;
+          try { m.currentTime = t; } catch (e) {}
+          if (play) m.play().catch(() => paintPlay());
+        }, { once: true });
+        m.src = bu;
+      };
+      // نبدّل الآن لو الفيديو واقف يحمّل أو موقوف، وإلا عند أول توقف للتحميل
+      if (media.paused || screen.classList.contains('loading')) swap();
+      else media.addEventListener('waiting', swap, { once: true });
+    } catch (e) { /* الموقع ما يسمح بالتحميل (CORS) أو انقطع: يبقى التشغيل المباشر */ }
+  }
+  let wasPaused = false;
 
   /* ---------- نافذة ضمن النافذة (فيديو وصوت ويوتيوب) ----------
      الفيديو: نافذة الفيديو نفسه. الصوت ويوتيوب: نرسم صورة الشارة واسمها وتقدّمها على لوحة ونعرضها في النافذة،
@@ -728,6 +764,7 @@
 
   function stopMedia() {
     ytWant = false;
+    if (bufCtl) { try { bufCtl.abort(); } catch (e) {} bufCtl = null; }
     leaveFs();
     if (media && media.isYT) { media.destroy(); media = null; screen.innerHTML = ''; return; }
     if (media) { media.pause(); media.removeAttribute('src'); try { media.load(); } catch (e) {} }
@@ -798,6 +835,7 @@
   api.open = function (item, ch, opts) {
     if (!cur || cur !== item) {
       autoplay = !(opts && opts.autoplay === false);
+      wasPaused = false;
       stopMedia(); fileCache = null;
       cur = item; curCh = ch || null;
       document.documentElement.style.setProperty('--pc', (ch && ch.c) || '#18a558');
