@@ -151,6 +151,8 @@ footer{margin-top:28px;padding:18px 0 6px;border-top:1px solid var(--line);text-
   .hs-th .st{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.4);color:#fff;font-size:.85rem}
   .hs-row.now .tx b{color:var(--c)}
   .hs-del{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--muted);font-size:.85rem}
+  .hs-more{display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 28px);min-height:44px;margin:6px 14px 8px;border-radius:12px;background:var(--panel-2);color:var(--green);font-size:.9rem;font-weight:bold;-webkit-tap-highlight-color:transparent}
+  .hs-more small{color:var(--muted);font-weight:normal;font-size:.8rem}
   .hs-empty{padding:18px 16px;text-align:center;color:var(--muted);font-size:.9rem}
   </style>
   <div class="hs" id="hs">
@@ -808,7 +810,8 @@ $('#q').addEventListener('input',e=>{st.q=e.target.value;renderList()});
 
 /* البحث في الرئيسية */
 const hq=$('#hq'),hsPanel=$('#hsPanel');
-const HS_KEY='sounds-search-history',HS_MAX=12;
+const HS_KEY='sounds-search-history',HS_MAX=12,HS_PAGE=6;
+let hsShown=HS_PAGE,hsLast='';// عدد النتائج الظاهرة، ويزيد مع «اضغط للمزيد»
 let hsHist=store.get(HS_KEY,[]);if(!Array.isArray(hsHist))hsHist=[];
 // توحيد الحروف بدون تغيير طول النص (عشان نلوّن الجزء المطابق في مكانه الصحيح)
 const nc=x=>String(x||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').toLowerCase();
@@ -827,16 +830,20 @@ function hsRow(d,hist,qn){
     ${hsThumb(d)}${hist?`<button class="hs-del" data-hs-del="${esc(d.id)}" aria-label="حذف من السجل"><i class="fa-solid fa-xmark"></i></button>`:''}
   </div>`;
 }
+function hsMore(left){return left>0?`<button class="hs-more" data-hs-more>اضغط للمزيد <small>(${left})</small></button>`:''}
+function hsHits(qn){
+  // اللي يبدأ بالكلمة أولاً
+  return DATA.filter(d=>nc(d.title).includes(qn)).sort((a,b)=>(nc(a.title).startsWith(qn)?0:1)-(nc(b.title).startsWith(qn)?0:1));
+}
 function renderSearch(){
   const raw=hq.value,qn=nc(raw.trim().replace(/\s+/g,' '));
   $('#hqClear').hidden=!raw;
   $('#tiles').hidden=!!qn;
+  if(qn!==hsLast){hsLast=qn;hsShown=HS_PAGE}
   if(qn){
-    const hits=DATA.filter(d=>nc(d.title).includes(qn));
-    // اللي يبدأ بالكلمة أولاً
-    hits.sort((a,b)=>(nc(a.title).startsWith(qn)?0:1)-(nc(b.title).startsWith(qn)?0:1));
+    const hits=hsHits(qn);
     const loading=CHANNELS.some(c=>loadState[c.id]==='loading'||!loadState[c.id]);
-    hsPanel.innerHTML=hits.length?hits.slice(0,40).map(d=>hsRow(d,false,qn)).join('')
+    hsPanel.innerHTML=hits.length?hits.slice(0,hsShown).map(d=>hsRow(d,false,qn)).join('')+hsMore(hits.length-hsShown)
       :`<div class="hs-empty">${loading?'جاري تحميل الشارات...':'لا توجد نتائج لـ «'+esc(raw.trim())+'»'}</div>`;
     hsPanel.hidden=false;return;
   }
@@ -878,6 +885,12 @@ hsPanel.addEventListener('pointerdown',e=>{if(document.activeElement===hq)e.prev
 hsPanel.addEventListener('contextmenu',e=>e.preventDefault());
 hsPanel.addEventListener('click',e=>{
   if(e.target.closest('[data-hs-clear]')){hsHist=[];store.set(HS_KEY,hsHist);renderSearch();return}
+  const more=e.target.closest('[data-hs-more]');
+  if(more){
+    // نضيف الدفعة الجديدة تحت الموجودة بدون إعادة رسم القائمة
+    const hits=hsHits(hsLast),from=hsShown;hsShown+=HS_PAGE*2;
+    more.outerHTML=hits.slice(from,hsShown).map(d=>hsRow(d,false,hsLast)).join('')+hsMore(hits.length-hsShown);return;
+  }
   const del=e.target.closest('[data-hs-del]');if(del){hsHist=hsHist.filter(x=>x!==del.dataset.hsDel);store.set(HS_KEY,hsHist);renderSearch();return}
   const r=e.target.closest('[data-hs]');if(r)hsPick(r.dataset.hs);
 });
