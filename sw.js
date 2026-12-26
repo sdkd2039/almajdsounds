@@ -1,6 +1,6 @@
 // صوتيات المجد — يحفظ واجهة الموقع ليفتح كتطبيق ويعمل بسرعة
 const CACHE='majd-sounds-v24';
-const SHELL=['./','index.html','sites.html','player.js','manifest.json','favicon-192.png','favicon-512.png','drama-logo.png','fonts/Majd2-Bold.ttf',
+const SHELL=['./','index.html','sites.html','player.js','manifest.json','favicon-192.png','favicon-512.webp','drama-logo.webp','fonts/Majd2-Bold.ttf',
  'logos/site.webp','logos/site-dark.webp','logos/general.webp','logos/majd.webp','logos/masah.webp','logos/basma.webp','logos/rawda.webp','logos/taghareed.webp','logos/dal.webp','logos/dal-art.webp'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
