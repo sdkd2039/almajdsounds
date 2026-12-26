@@ -470,7 +470,7 @@ const isDark=()=>root.dataset.theme?root.dataset.theme==='dark':matchMedia('(pre
 function setTheme(t){if(t==='auto'){delete root.dataset.theme;try{localStorage.removeItem('sounds-theme')}catch(e){}}else{root.dataset.theme=t;try{localStorage.setItem('sounds-theme',t)}catch(e){}}paintSettings()}
 
 /* الرئيسية */
-const logo=ch=>{const ic=`onerror="this.outerHTML='<i class=&quot;fa-solid ${ch.icon}&quot;></i>'"`;return ch.dark?`<img class="ld-light" src="${ch.logo}" alt="${ch.name}" ${ic}><img class="ld-dark" src="${ch.dark}" alt="">`:`<img src="${ch.logo}" alt="${ch.name}" ${ic}>`};
+const logo=ch=>{const ic=`onerror="this.outerHTML='<i class=&quot;fa-solid ${ch.icon}&quot;></i>'"`;return ch.dark?`<img class="ld-light" src="${ch.logo}" width="160" height="160" alt="${ch.name}" ${ic}><img class="ld-dark" src="${ch.dark}" width="160" height="160" alt="">`:`<img src="${ch.logo}" width="160" height="160" alt="${ch.name}" ${ic}>`};
 $('#tiles').innerHTML=CHANNELS.map((ch,i)=>`
   <button class="tile" style="--c:${ch.c};--i:${i}" data-ch="${ch.id}">
     <span class="lg">${logo(ch)}</span><b>${ch.name}</b>
@@ -528,7 +528,7 @@ function navigate(fn,dir){
 // دائرة التشغيل: صورة الفيديو من أي مكان (Drive، يوتيوب، Catbox، File Garden، أي رابط مباشر)
 function circle(d){
   const ic=P.current()===d&&P.isPlaying()?'<span class="eqi" aria-hidden="true"><i></i><i></i><i></i><i></i></span>':'<i class="fa-solid fa-play"></i>',t=P.thumb(d),raw=!t&&P.rawFrame(d);
-  if(t)return `<button class="pl th" aria-label="تشغيل"><img src="${esc(t)}" alt="" loading="lazy" onload="MajdPlayer.fitThumb(this)" onerror="MajdPlayer.noThumb(this)">${ic}</button>`;
+  if(t)return `<button class="pl th" aria-label="تشغيل"><img src="${esc(t)}" width="52" height="52" alt="" loading="lazy" onload="MajdPlayer.fitThumb(this)" onerror="MajdPlayer.noThumb(this)">${ic}</button>`;
   if(raw)return `<button class="pl th" aria-label="تشغيل"><video data-src="${esc(raw)}#t=1.5" preload="none" muted playsinline disablepictureinpicture tabindex="-1"></video>${ic}</button>`;
   return `<button class="pl${P.canFrame(d)?' pend':''}" aria-label="تشغيل">${ic}</button>`;
 }
@@ -712,7 +712,7 @@ async function resolveAvatar(t){
   avCache[k]={u,t:Date.now()};store.set('sounds-avatars',avCache);
   return u;
 }
-const face=t=>{const u=avatarOf(t);return u?`<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createTextNode('${esc(initial(t.name))}'))">`:esc(initial(t.name))};
+const face=t=>{const u=avatarOf(t);return u?`<img src="${esc(u)}" width="48" height="48" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createTextNode('${esc(initial(t.name))}'))">`:esc(initial(t.name))};
 let avRun=0;
 async function fillAvatars(team){
   const run=++avRun;
@@ -827,8 +827,8 @@ const nc=x=>String(x||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(
 function hsThumb(d){
   const ch=chOf(d.channel),t=P.thumb(d),cur=P.current()===d;
   const badge=cur?`<span class="st"><i class="fa-solid fa-${P.isPlaying()?'volume-high':'pause'}"></i></span>`:'';
-  if(t)return `<span class="hs-th" style="--c:${ch.c}"><img src="${esc(t)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${ch.logo}';this.parentNode.classList.add('logo')">${badge}</span>`;
-  return `<span class="hs-th logo" style="--c:${ch.c}"><img src="${ch.logo}" alt="" loading="lazy">${badge}</span>`;
+  if(t)return `<span class="hs-th" style="--c:${ch.c}"><img src="${esc(t)}" width="160" height="90" alt="" loading="lazy" onerror="this.onerror=null;this.src='${ch.logo}';this.parentNode.classList.add('logo')">${badge}</span>`;
+  return `<span class="hs-th logo" style="--c:${ch.c}"><img src="${ch.logo}" width="160" height="90" alt="" loading="lazy">${badge}</span>`;
 }
 function hsRow(d,hist,qn){
   const ch=chOf(d.channel);let t=esc(d.title);
