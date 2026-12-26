@@ -119,7 +119,7 @@
 .mp-toast.show{opacity:1}`;
   document.head.insertAdjacentHTML('beforeend', '<style>' + css + '</style>');
   document.body.insertAdjacentHTML('beforeend', `
-<div class="mp-sheet" id="mpSheet" aria-hidden="true">
+<div class="mp-sheet" id="mpSheet" aria-hidden="true" inert>
   <div class="mp-box" role="dialog" aria-label="مشغل الشارة">
     <div class="mp-grab">
       <button class="icon-btn" id="mpMin" aria-label="تصغير"><i class="fa-solid fa-chevron-down"></i></button>
@@ -863,10 +863,10 @@
       paintArt();
       paintFav();
     }
-    sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); mini.classList.remove('show');
+    sheet.inert = false; sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); mini.classList.remove('show');
     api.onChange && api.onChange(cur);
   };
-  api.minimize = function () { sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); if (cur) mini.classList.add('show'); };
+  api.minimize = function () { sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); sheet.inert = true; if (cur) mini.classList.add('show'); };
   api.close = function () {
     if (inPip(pipV)) exitPip(pipV); endArtPip();
     setTimeout(frameNext, 0);

@@ -339,7 +339,7 @@ footer{margin-top:28px;padding:20px 0 10px;border-top:1px solid var(--line);text
 .faq details[open] summary{color:var(--green)}
 .faq p{color:var(--muted);font-size:.87rem;line-height:1.9;margin-top:8px}
 </style>
-<div class="set-sheet" id="settings" aria-hidden="true">
+<div class="set-sheet" id="settings" aria-hidden="true" inert>
   <div class="set-box" role="dialog" aria-labelledby="setTitle">
     <div id="setTeam" class="sv" hidden>
       <div class="set-head"><button class="icon-btn" data-sv-back aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button><h2 style="flex:1;margin-inline-start:10px">فريق العمل</h2><button class="icon-btn" id="teamReload" aria-label="تحديث"><i class="fa-solid fa-rotate"></i></button></div>
@@ -461,7 +461,7 @@ const isDark=()=>root.dataset.theme?root.dataset.theme==='dark':matchMedia('(pre
 function setTheme(t){if(t==='auto'){delete root.dataset.theme;try{localStorage.removeItem('sounds-theme')}catch(e){}}else{root.dataset.theme=t;try{localStorage.setItem('sounds-theme',t)}catch(e){}}paintSettings()}
 
 /* الرئيسية */
-const logo=ch=>{const ic=`onerror="this.outerHTML='<i class=&quot;fa-solid ${ch.icon}&quot;></i>'"`;return ch.dark?`<img class="ld-light" src="${ch.logo}" alt="${ch.name}" ${ic}><img class="ld-dark" src="${ch.dark}" alt="${ch.name}">`:`<img src="${ch.logo}" alt="${ch.name}" ${ic}>`};
+const logo=ch=>{const ic=`onerror="this.outerHTML='<i class=&quot;fa-solid ${ch.icon}&quot;></i>'"`;return ch.dark?`<img class="ld-light" src="${ch.logo}" alt="${ch.name}" ${ic}><img class="ld-dark" src="${ch.dark}" alt="">`:`<img src="${ch.logo}" alt="${ch.name}" ${ic}>`};
 $('#tiles').innerHTML=CHANNELS.map((ch,i)=>`
   <button class="tile" style="--c:${ch.c};--i:${i}" data-ch="${ch.id}">
     <span class="lg">${logo(ch)}</span><b>${ch.name}</b>
@@ -587,8 +587,8 @@ function paintSettings(){
   $('#reduceBtn').setAttribute('aria-checked',root.dataset.reduce==='1'?'true':'false');
   $('#searchAutoBtn').setAttribute('aria-checked',store.get('sounds-search-autoplay',true)?'true':'false');
 }
-function openSettings(){paintSettings();subView('setMain');setSheet.classList.add('open');setSheet.setAttribute('aria-hidden','false');loadTeam()}
-function closeSettings(){setSheet.classList.remove('open');setSheet.setAttribute('aria-hidden','true')}
+function openSettings(){paintSettings();subView('setMain');setSheet.inert=false;setSheet.classList.add('open');setSheet.setAttribute('aria-hidden','false');loadTeam()}
+function closeSettings(){setSheet.classList.remove('open');setSheet.setAttribute('aria-hidden','true');setSheet.inert=true}
 $('#setClose').onclick=closeSettings;
 setSheet.addEventListener('click',e=>{if(e.target===setSheet)closeSettings();const b=e.target.closest('[data-set-theme]');if(b)setTheme(b.dataset.setTheme)});
 // نفس إعداد «تقليل الحركة» في شارات دراما المجد (نفس الموقع ونفس المفتاح): تفعيله هنا يفعّله هناك والعكس
