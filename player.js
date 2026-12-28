@@ -586,7 +586,9 @@
   // تشغيل Drive مباشرة مثل كات بوكس: يرجع true إذا بدأ الملف يعمل، وfalse إذا فشل فنعود للطريقة الاحتياطية
   function driveDirect(item, tk) {
     return new Promise(resolve => {
-      const m = attach(orig(item.file), 'video');
+      // رابط البث المباشر لـ Drive (نطاق المحتوى، يتجاوز صفحة التأكيد)
+      const id = driveId(item.file);
+      const m = attach('https://drive.usercontent.google.com/download?id=' + id + '&export=download&confirm=t', 'video');
       setButtons('unknown');
       m.addEventListener('loadedmetadata', () => {
         if (tk !== token || media !== m) return resolve(true);
@@ -595,8 +597,9 @@
         setButtons(isVideo ? 'video' : 'audio');
         resolve(true);
       }, { once: true });
+      // الفشل قبل بدء الملف فقط يعني الرجوع للطريقة الاحتياطية؛ بعد بدء التشغيل لا نغيّر الواجهة
       m.addEventListener('error', () => {
-        if (tk === token && media === m) { media = null; return resolve(false); }
+        if (tk === token && media === m && m.readyState < 1) { media = null; return resolve(false); }
         resolve(true);
       }, { once: true });
     });
