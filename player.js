@@ -599,7 +599,7 @@
       }, { once: true });
       // الفشل قبل بدء الملف فقط يعني الرجوع للطريقة الاحتياطية؛ بعد بدء التشغيل لا نغيّر الواجهة
       m.addEventListener('error', () => {
-        if (tk === token && media === m && m.readyState < 1) { media = null; return resolve(false); }
+        if (tk === token && media === m && m.readyState < 1) { toast('تشخيص Drive: كود الخطأ ' + (m.error ? m.error.code : '?')); media = null; return resolve(false); }
         resolve(true);
       }, { once: true });
     });
