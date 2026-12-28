@@ -583,6 +583,25 @@
     paintPlay();
   }
 
+  // تشغيل Drive مباشرة مثل كات بوكس: يرجع true إذا بدأ الملف يعمل، وfalse إذا فشل فنعود للطريقة الاحتياطية
+  function driveDirect(item, tk) {
+    return new Promise(resolve => {
+      const m = attach(orig(item.file), 'video');
+      setButtons('unknown');
+      m.addEventListener('loadedmetadata', () => {
+        if (tk !== token || media !== m) return resolve(true);
+        const isVideo = !!m.videoWidth;
+        screen.classList.toggle('audio', !isVideo);
+        setButtons(isVideo ? 'video' : 'audio');
+        resolve(true);
+      }, { once: true });
+      m.addEventListener('error', () => {
+        if (tk === token && media === m) { media = null; return resolve(false); }
+        resolve(true);
+      }, { once: true });
+    });
+  }
+
   async function render(item, ch) {
     const tk = ++token;
     leaveFs();
@@ -621,7 +640,10 @@
     const known = kindOf(item.file);
     setButtons(known || 'audio');
     if (dId) {
-      // Drive لا يسمح بالتشغيل المباشر: نجلب الملف عبر السكربت، وإن تعذر نعرض مشغّل Drive
+      // أولًا: تشغيل مباشر مثل كات بوكس (Drive يبثّ الملف عبر رابط التحميل المباشر)
+      if (await driveDirect(item, tk)) return;
+      if (tk !== token) return;
+      // إن تعذّر البث المباشر (ملف كبير يطلب تأكيد فحص الفيروسات مثلًا): نجلب الملف عبر السكربت، وإن تعذر نعرض مشغّل Drive
       screen.className = 'mp-screen loading audio paused'; ctrl.hidden = true;
       const th = thumbOf(item);
       screen.innerHTML = (th ? `<img class="mp-poster" src="${th}" alt="" onerror="MajdPlayer.noThumb(this)">` : '') + '<div class="mp-spin"></div><div class="mp-load" id="mpLoad"></div>';
