@@ -27,6 +27,8 @@
 .mp-screen{position:relative;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:#000;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .mp-screen video{-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none}
 .mp-screen video,.mp-screen iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+.mp-screen.drive{aspect-ratio:16/9;height:auto}
+.mp-screen.drive iframe{top:-44px;height:calc(100% + 44px)}
 .mp-screen.audio{aspect-ratio:auto;height:min(56dvh,440px);margin:0 auto;background:linear-gradient(160deg,color-mix(in srgb,var(--pc) 85%,#fff) 0%,var(--pc) 45%,color-mix(in srgb,var(--pc) 45%,#000) 100%)}
 .mp-screen.audio video{opacity:0;pointer-events:none}
 .mp-art{position:absolute;inset:0;display:none;place-content:center;justify-items:center;gap:20px;overflow:hidden}
@@ -205,7 +207,7 @@
     }
     if (kind === 'video') {
       mp4.href = file; mp4.setAttribute('download', name + '.mp4'); mp4.classList.remove('off');
-      mp3.href = '#'; mp3.removeAttribute('download'); mp3.dataset.convert = '1';
+      mp3.classList.add('off'); mp3.removeAttribute('href'); mp3.removeAttribute('download'); delete mp3.dataset.convert;
     } else {
       mp4.classList.add('off'); mp4.removeAttribute('href');
       mp3.href = file; mp3.setAttribute('download', name + '.mp3'); delete mp3.dataset.convert;
@@ -638,6 +640,7 @@
         });
       } else {
         showFrame(`<iframe src="https://drive.google.com/file/d/${dId}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe>`);
+        screen.classList.add('drive');   // إطار Drive يحتوي شريط علوي خاص به: نقصّه ليبقى الفيديو 16:9 كاملًا
         setButtons('unknown');
       }
       return;
