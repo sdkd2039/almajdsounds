@@ -190,7 +190,7 @@
     const mp4 = $('mpMp4'), mp3 = $('mpMp3'), file = blobUrl || orig(cur && cur.file);
     const name = safeName(cur && cur.title);
     mp3.querySelector('span').textContent = 'تحميل MP3';
-    mp3.classList.remove('busy'); mp3.removeAttribute('target');
+    mp3.classList.remove('busy'); mp3.removeAttribute('target'); delete mp3.dataset.convert;
     const yid = cur && ytId(cur.video);
     if (kind === 'yt' && yid) {   // يوتيوب بدون ملف: التحميل عبر موقع ssyt.rip والرابط جاهز فيه
       mp4.classList.add('off'); mp4.removeAttribute('href');
@@ -204,13 +204,24 @@
     mp3.classList.remove('off');
     if (kind === 'video') {
       mp4.href = file; mp4.setAttribute('download', name + '.mp4'); mp4.classList.remove('off');
-      mp3.classList.add('off'); mp3.removeAttribute('href'); mp3.removeAttribute('download');
+      mp3.classList.remove('off'); mp3.dataset.convert = '1'; mp3.removeAttribute('href'); mp3.removeAttribute('download');
+      mp3.querySelector('span').textContent = 'تحميل MP3';
     } else {
       mp4.classList.add('off'); mp4.removeAttribute('href');
       mp3.href = file; mp3.setAttribute('download', name + '.mp3');
     }
   }
 
+  /* ---------- استخراج MP3 من الفيديو ---------- */
+  function loadLame() {
+    if (window.lamejs) return Promise.resolve();
+    return loadLame.p || (loadLame.p = new Promise((ok, no) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js';
+      s.onload = ok; s.onerror = () => { loadLame.p = null; no(new Error('lame')); };
+      document.head.appendChild(s);
+    }));
+  }
   /* ---------- جلب الملف كاملًا (مع نسبة التقدم) ---------- */
   // المتصفحات تتجاهل خاصية download في روابط المواقع الأخرى (Catbox وغيره) وتفتح صفحة مشغلها،
   // لذلك نجلب الملف داخل الصفحة ونحفظه من نسخة محلية فينزل مباشرة باسم الشارة.
@@ -257,6 +268,42 @@
       toast('من قائمة المتصفح (⋮) اختر «تنزيل» لحفظ الملف');
     } finally {
       btn.classList.remove('busy'); say(idle);
+    }
+  }
+
+  async function convertToMp3(btn) {
+    const label = btn.querySelector('span'), item = cur, src = blobUrl || orig(item.file);
+    const say = t => { if (cur === item) label.textContent = t; };
+    btn.classList.add('busy');
+    try {
+      say('جاري التجهيز...');
+      const [blob] = await Promise.all([fetchBlob(src, p => say('جاري التجهيز ' + Math.round(p * 100) + '%')), loadLame()]);
+      const buf = await blob.arrayBuffer();
+      say('جاري استخراج الصوت...');
+      const AC = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AC();
+      const audio = await new Promise((ok, no) => ctx.decodeAudioData(buf, ok, no));
+      ctx.close && ctx.close();
+      const chs = Math.min(2, audio.numberOfChannels), rate = audio.sampleRate;
+      const enc = new lamejs.Mp3Encoder(chs, rate, 128);
+      const toI16 = f => { const o = new Int16Array(f.length); for (let i = 0; i < f.length; i++) { const v = Math.max(-1, Math.min(1, f[i])); o[i] = v < 0 ? v * 32768 : v * 32767; } return o; };
+      const L = toI16(audio.getChannelData(0)), R = chs > 1 ? toI16(audio.getChannelData(1)) : null;
+      const out = [], step = 1152, total = L.length;
+      for (let i = 0, n = 0; i < total; i += step, n++) {
+        const d = R ? enc.encodeBuffer(L.subarray(i, i + step), R.subarray(i, i + step)) : enc.encodeBuffer(L.subarray(i, i + step));
+        if (d.length) out.push(new Uint8Array(d));
+        if (n % 400 === 0) { say('جاري التحويل ' + Math.round(i / total * 100) + '%'); await new Promise(r => setTimeout(r)); }
+      }
+      const end = enc.flush(); if (end.length) out.push(new Uint8Array(end));
+      const url = URL.createObjectURL(new Blob(out, { type: 'audio/mpeg' }));
+      const a = document.createElement('a'); a.href = url; a.download = safeName(item.title) + '.mp3';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      toast('تم تجهيز ملف MP3');
+    } catch (e) {
+      toast('تعذر استخراج الصوت من هذا الملف');
+    } finally {
+      btn.classList.remove('busy'); say('تحميل MP3');
     }
   }
 
@@ -630,7 +677,7 @@
       m.addEventListener('loadedmetadata', () => { try { m.currentTime = t; } catch (e) {} if (autoplay) m.play().catch(() => paintPlay()); }, { once: true });
       m.src = orig;
     });
-    bufferFull(src, tk);
+    if (m) m.addEventListener('playing', () => bufferFull(src, tk), { once: true }); else bufferFull(src, tk);
   }
 
   /* ---------- تحميل الملف كامل في الخلفية (Catbox وغيره) ----------
@@ -879,6 +926,7 @@
   // أزرار التحميل: ملف مباشر يُحفظ فورًا بدل فتح صفحة الموقع المستضيف
   ['mpMp4', 'mpMp3'].forEach(id => $(id).addEventListener('click', e => {
     const b = e.currentTarget;
+    if (b.dataset.convert) { e.preventDefault(); convertToMp3(b); return; }
     const href = b.getAttribute('href') || '', name = b.getAttribute('download');
     if (!name || !href || href === '#') return;   // روابط خارجية (يوتيوب/Drive) تفتح كما هي
     e.preventDefault();
