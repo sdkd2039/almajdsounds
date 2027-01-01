@@ -33,6 +33,24 @@
   "dir": "rtl",
   "shortcuts": [
     {
+      "name": "قناة العامة",
+      "short_name": "العامة",
+      "url": "./?ch=general",
+      "icons": [{ "src": "logos/general.webp?v=3", "sizes": "160x160", "type": "image/webp" }]
+    },
+    {
+      "name": "قناة الأطفال",
+      "short_name": "الأطفال",
+      "url": "./?ch=majd",
+      "icons": [{ "src": "logos/majd.webp?v=3", "sizes": "160x160", "type": "image/webp" }]
+    },
+    {
+      "name": "قناة ماسة",
+      "short_name": "ماسة",
+      "url": "./?ch=masah",
+      "icons": [{ "src": "logos/masah.webp?v=3", "sizes": "160x160", "type": "image/webp" }]
+    },
+    {
       "name": "مواقع أخرى",
       "url": "sites.html",
       "icons": [
