@@ -79,16 +79,6 @@
           "type": "image/webp"
         }
       ]
-    },
-    {
-      "name": "مواقع أخرى",
-      "url": "sites.html",
-      "icons": [
-        {
-          "src": "favicon-192.png?v=2",
-          "sizes": "192x192"
-        }
-      ]
     }
   ]
 }
