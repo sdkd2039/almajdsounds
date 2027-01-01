@@ -99,6 +99,7 @@
 .mp-actions .busy{opacity:.7;pointer-events:none}
 .mp-actions .fav{width:50px;padding:0;color:var(--muted)}
 .mp-actions .fav.on{color:#f43f5e}
+.mp-actions .share{width:50px;padding:0;color:var(--muted)}
 
 .mp-mini{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:15;max-width:600px;margin:0 auto;padding:12px 12px 12px 10px;border-radius:20px;background:color-mix(in srgb,var(--panel) 92%,var(--pc));border:1px solid color-mix(in srgb,var(--pc) 25%,var(--line));box-shadow:0 12px 32px rgba(0,0,0,.35);transform:translateY(calc(100% + 40px));opacity:0;transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .25s;cursor:pointer}
 .mp-mini.show{transform:none;opacity:1;view-transition-name:mp-mini}
@@ -143,6 +144,7 @@
     <div class="mp-actions">
       <a class="v" id="mpMp4" download><i class="fa-solid fa-download"></i> <span>تحميل MP4</span></a>
       <a class="a" id="mpMp3" download><i class="fa-solid fa-music"></i> <span>تحميل MP3</span></a>
+      <button class="share" id="mpShare" aria-label="مشاركة"><i class="fa-solid fa-share-nodes"></i></button>
       <button class="fav" id="mpFav" aria-label="المفضلة"><i class="fa-regular fa-heart"></i></button>
     </div>
   </div>
@@ -933,6 +935,16 @@
     saveFile(b, href, name, id === 'mpMp4' ? 'تحميل MP4' : 'تحميل MP3');
   }));
   $('mpFav').onclick = () => { if (cur && api.onFav) { api.onFav(cur); paintFav(); } };
+  // مشاركة: لليوتيوب نشارك رابط الفيديو، وغيره نشارك رابط الصفحة. على الجوال تفتح قائمة المشاركة، وإلا ينسخ الرابط
+  $('mpShare').onclick = async () => {
+    if (!cur) return;
+    const yid = ytId(cur.video), title = cur.title || 'شارة';
+    const url = yid ? 'https://youtu.be/' + yid : location.href.split('#')[0];
+    try {
+      if (navigator.share) { await navigator.share({ title, text: title + ' - صوتيات المجد', url }); return; }
+      await navigator.clipboard.writeText(url); toast('تم نسخ الرابط');
+    } catch (e) { if (e && e.name === 'AbortError') return; toast('تعذرت المشاركة'); }
+  };
   sheet.addEventListener('click', e => { if (e.target === sheet) api.minimize(); });
   mini.addEventListener('click', e => {
     if (e.target.closest('#mpMiniClose')) { api.close(); return; }
