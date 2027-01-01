@@ -394,6 +394,11 @@ footer{margin-top:28px;padding:20px 0 10px;border-top:1px solid var(--line);text
       <button class="set-row" id="clearSearch"><span class="set-ic" style="background:linear-gradient(145deg,#64748b,#334155)"><i class="fa-solid fa-clock-rotate-left"></i></span><span class="set-txt"><b>مسح سجل البحث</b><small>حذف الشارات اللي بحثت عنها مؤخرًا</small></span><i class="fa-solid fa-chevron-left chev"></i></button>
     </div>
 
+    <div class="set-label">المشاركة</div>
+    <div class="set-list">
+      <button class="set-row" id="shareAutoBtn" role="switch" aria-checked="true"><span class="set-ic" style="background:linear-gradient(145deg,#0ea5e9,#0369a1)"><i class="fa-solid fa-link"></i></span><span class="set-txt"><b>تشغيل الشارة تلقائيًا عند المشاركة</b><small>الرابط اللي تشاركه يفتح الشارة نفسها، وإذا طفّيته يفتحها بدون تشغيل</small></span><span class="sw"></span></button>
+    </div>
+
     <div class="set-label">التطبيق</div>
     <div class="set-list">
       <button class="set-row" id="installBtn"><span class="set-ic" style="background:linear-gradient(145deg,#22c55e,#0f766e)"><i class="fa-solid fa-mobile-screen-button"></i></span><span class="set-txt"><b>تثبيت التطبيق</b><small id="installSub">أضف صوتيات المجد للشاشة الرئيسية كتطبيق</small></span><i class="fa-solid fa-chevron-left chev"></i></button>
@@ -410,7 +415,7 @@ footer{margin-top:28px;padding:20px 0 10px;border-top:1px solid var(--line);text
     </div>
   </div>
 </div>
-<script src="player.js?v=36"></script>
+<script src="player.js?v=37"></script>
 
 <script>
 {
@@ -418,8 +423,8 @@ footer{margin-top:28px;padding:20px 0 10px;border-top:1px solid var(--line);text
 const CHANNELS=[
   {id:'general', sheet:'العامة',  name:'العامة',    c:'#1f6fd1', icon:'fa-tv',        logo:'logos/general.webp?v=3'},
   {id:'majd', sheet:'مجد للأطفال',     name:'الأطفال',   c:'#16a34a', icon:'fa-star',      logo:'logos/majd.webp?v=3'},
-  {id:'masah', sheet:'ماسة',    name:'ماسة',      c:'#f2711c', icon:'fa-gem',       logo:'logos/masah.webp?v=3'},
-  {id:'basma', sheet:'بسمة',    name:'بسمة',      c:'#2f8fe8', icon:'fa-face-smile',logo:'logos/basma.webp?v=3'},
+  {id:'masah', sheet:'ماسة',    name:'ماسة',      c:'#f97316', icon:'fa-gem',       logo:'logos/masah.webp?v=3'},
+  {id:'basma', sheet:'بسمة',    name:'بسمة',      c:'#facc15', icon:'fa-face-smile',logo:'logos/basma.webp?v=3'},
   {id:'rawda', sheet:'روضة',    name:'روضة',      c:'#ec5fa0', icon:'fa-seedling',  logo:'logos/rawda.webp?v=3'},
   {id:'taghareed', sheet:'تغاريد',name:'تغاريد',    c:'#8b45e8', icon:'fa-dove',      logo:'logos/taghareed.webp?v=3'},
   {id:'dal', sheet:'راديو دال',      name:'راديو دال', c:'#e8364f', icon:'fa-radio',     logo:'logos/dal.webp?v=3', art:'logos/dal-art.webp?v=1'}
@@ -442,19 +447,21 @@ async function loadChannel(ch){
     const rows=parseCSV(await res.text());
     for(let i=DATA.length-1;i>=0;i--) if(DATA[i].channel===ch.id) DATA.splice(i,1);
     const seen={},items=[];
-    rows.forEach(r=>{
+    rows.forEach((r,ri)=>{
       const [title,chName,type,video,file]=r.map(v=>String(v||'').trim());
       if(!title||norm(title)==='الاسم')return;
       // إذا كانت الورقة غير موجودة يرجع قوقل أول ورقة؛ نتأكد من اسم القناة في العمود الثاني
       if(chName&&!CH_ALIASES[ch.id].includes(norm(chName)))return;
       if(!video&&!file)return;
       let id=ch.id+'|'+title; if(seen[id])id+='|'+(++seen[id]); else seen[id]=1;
-      items.push({id,title,channel:ch.id,type:catOf(type),video,file});
+      // n = رقم صف الشارة في الجدول (الصف 1 = العناوين): يدخل في رابط المشاركة ?id=
+      items.push({id,title,channel:ch.id,type:catOf(type),video,file,n:ri+1});
     });
     // الأحدث أولاً: آخر صف في الشيت يظهر أول القائمة
     DATA.push(...items.reverse());
     loadState[ch.id]='ok';
   }catch(e){loadState[ch.id]='error'}
+  if(typeof tryShared==='function')tryShared();
   if(st.ch===ch.id)renderList();
   if(typeof renderSearch==='function'&&$('#hq')&&$('#hq').value.trim())renderSearch();
 }
@@ -599,6 +606,7 @@ function paintSettings(){
   document.querySelectorAll('[data-set-theme]').forEach(b=>b.classList.toggle('active',b.dataset.setTheme===t));
   $('#reduceBtn').setAttribute('aria-checked',root.dataset.reduce==='1'?'true':'false');
   $('#searchAutoBtn').setAttribute('aria-checked',store.get('sounds-search-autoplay',true)?'true':'false');
+  $('#shareAutoBtn').setAttribute('aria-checked',shareAuto()?'true':'false');
 }
 function openSettings(){paintSettings();subView('setMain');setSheet.inert=false;setSheet.classList.add('open');setSheet.setAttribute('aria-hidden','false');loadTeam()}
 function closeSettings(){setSheet.classList.remove('open');setSheet.setAttribute('aria-hidden','true');setSheet.inert=true}
@@ -779,6 +787,9 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&setSheet.classList.contains(
 
 /* المشغل */
 const P=window.MajdPlayer;
+const shareAuto=()=>store.get('sounds-share-autoplay',true);
+// رابط المشاركة: /?ch=القناة&id=رقم-الصف، ومعه play=1 إذا مفعّل التشغيل التلقائي عند المشاركة
+P.shareUrl=d=>{const u=new URL(location.pathname.replace(/[^/]*$/,''),location.origin);u.searchParams.set('ch',d.channel);u.searchParams.set('id',d.n);if(shareAuto())u.searchParams.set('play','1');return u.href};
 P.isFav=d=>favs.has(d.id);
 P.onFav=d=>toggleFav(d.id);
 // تحديث حالة التشغيل في القائمة بدون إعادة رسمها كاملة (إعادة الرسم كانت تعيد تحميل لقطات الفيديو مع كل تشغيل/إيقاف وتسبب تقطيع)
@@ -909,8 +920,18 @@ hsPanel.addEventListener('click',e=>{
 });
 hsPanel.addEventListener('keydown',e=>{if(e.key==='Enter'){const r=e.target.closest('[data-hs]');if(r&&!e.target.closest('[data-hs-del]'))hsPick(r.dataset.hs)}});
 $('#searchAutoBtn').onclick=()=>{store.set('sounds-search-autoplay',!store.get('sounds-search-autoplay',true));paintSettings()};
+$('#shareAutoBtn').onclick=()=>{store.set('sounds-share-autoplay',!shareAuto());paintSettings()};
 $('#clearSearch').onclick=()=>{if(!hsHist.length){P.toast('سجل البحث فارغ');return}hsHist=[];store.set(HS_KEY,hsHist);renderSearch();P.toast('تم مسح سجل البحث')};
 
+// فتح رابط شارة مشاركة: ينتظر تحميل بيانات قناتها ثم يفتح الشارة (يشتغل تلقائيًا فقط إذا فيه play=1)
+const shareQ=new URLSearchParams(location.search);
+let pendingShare=shareQ.get('id')?{ch:shareQ.get('ch')||'',k:shareQ.get('id'),play:shareQ.get('play')==='1'}:null;
+function tryShared(){
+  const s=pendingShare;if(!s)return;
+  const d=DATA.find(x=>x.channel===s.ch&&String(x.n)===s.k);
+  if(d){pendingShare=null;P.open(d,chOf(d.channel),{autoplay:s.play});return}
+  if(['ok','error'].includes(loadState[s.ch])){pendingShare=null;P.toast('تعذر فتح الشارة المشاركة')}
+}
 loadAll();
 // تحويل الروابط القديمة (#قناة) إلى الشكل الجديد بدون #
 if(location.hash){const h=location.hash.slice(1);history.replaceState(null,'',h?location.pathname+'?ch='+encodeURIComponent(h):location.pathname+location.search)}

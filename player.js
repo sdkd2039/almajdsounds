@@ -163,7 +163,7 @@
   const $ = id => document.getElementById(id);
   const sheet = $('mpSheet'), mini = $('mpMini'), screen = $('mpScreen'), ctrl = $('mpCtrl');
   let cur = null, curCh = null, media = null, blobUrl = null, mode = null, token = 0;
-  const api = { onFav: null, isFav: () => false, onChange: null };
+  const api = { onFav: null, isFav: () => false, onChange: null, shareUrl: null };
   // التشغيل التلقائي عند الفتح (البحث في الرئيسية يقدر يفتح الشارة بدون تشغيل حسب الإعدادات)
   let autoplay = true;
 
@@ -935,11 +935,12 @@
     saveFile(b, href, name, id === 'mpMp4' ? 'تحميل MP4' : 'تحميل MP3');
   }));
   $('mpFav').onclick = () => { if (cur && api.onFav) { api.onFav(cur); paintFav(); } };
-  // مشاركة: لليوتيوب نشارك رابط الفيديو، وغيره نشارك رابط الصفحة. على الجوال تفتح قائمة المشاركة، وإلا ينسخ الرابط
+  // مشاركة: نشارك رابط الشارة نفسها في موقعنا (سواء مشغل عادي أو يوتيوب)، والموقع يحدد شكل الرابط (api.shareUrl).
+  // على الجوال تفتح قائمة المشاركة، وإلا ينسخ الرابط
   $('mpShare').onclick = async () => {
     if (!cur) return;
-    const yid = ytId(cur.video), title = cur.title || 'شارة';
-    const url = yid ? 'https://youtu.be/' + yid : location.href.split('#')[0];
+    const title = cur.title || 'شارة';
+    const url = (api.shareUrl && api.shareUrl(cur)) || location.href.split('#')[0];
     try {
       if (navigator.share) { await navigator.share({ title, text: title + ' - صوتيات المجد', url }); return; }
       await navigator.clipboard.writeText(url); toast('تم نسخ الرابط');
