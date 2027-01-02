@@ -6,7 +6,8 @@ import csv, io, json, os, re, shutil, subprocess, sys, urllib.parse, urllib.requ
 
 SHEET_ID = '1GqszYHCS6FRRXgvBi6xDnbE_eFyTVqYIRokjhQ2KQw0'
 SHEETS = ['العامة', 'مجد للأطفال', 'ماسة', 'بسمة', 'روضة', 'تغاريد', 'راديو دال', 'المطور']
-HOSTS = re.compile(r'^https?://(files\.catbox\.moe|litter\.catbox\.moe|catbox\.moe)/', re.I)
+# أي رابط مباشر لملف (كات بوكس أو أي موقع)، ما عدا يوتيوب وما شابهه من صفحات المشاهدة
+HOSTS = re.compile(r'^https?://(?!(?:[\w.-]*\.)?(?:youtube\.com|youtu\.be|t\.me|telegram\.me)[/?#]|$)', re.I)
 REPO = os.environ['GITHUB_REPOSITORY']
 TAG = 'media'
 MAP = 'media-map.json'
@@ -152,6 +153,8 @@ def main():
                                 '-A', 'Mozilla/5.0', '-o', path, url])
             if r.returncode != 0 or not os.path.exists(path) or os.path.getsize(path) < 1024:
                 print('  download failed'); continue
+            if not probe(path).get('streams'):
+                print('  not a media file, skipped'); continue
             out, aname, thumb = prepare(path, name)
             if os.path.getsize(out) > MAX:
                 print('  too big, skipped'); continue
