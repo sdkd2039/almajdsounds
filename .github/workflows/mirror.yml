@@ -3,7 +3,7 @@ name: نسخ ملفات الشارات
 on:
   workflow_dispatch:
   schedule:
-    - cron: '17 */3 * * *'   # كل 3 ساعات: أي رابط جديد في الشيت ينسخ تلقائيًا
+    - cron: '*/5 * * * *'   # كل 5 دقائق: أي رابط جديد في الشيت ينسخ تلقائيًا
 
 permissions:
   contents: write
