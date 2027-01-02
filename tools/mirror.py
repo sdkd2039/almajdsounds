@@ -7,7 +7,7 @@ import csv, io, json, os, re, shutil, subprocess, sys, urllib.parse, urllib.requ
 SHEET_ID = '1GqszYHCS6FRRXgvBi6xDnbE_eFyTVqYIRokjhQ2KQw0'
 SHEETS = ['العامة', 'مجد للأطفال', 'ماسة', 'بسمة', 'روضة', 'تغاريد', 'راديو دال', 'المطور']
 # أي رابط مباشر لملف (كات بوكس أو أي موقع)، ما عدا يوتيوب وما شابهه من صفحات المشاهدة
-HOSTS = re.compile(r'^https?://(?!(?:[\w.-]*\.)?(?:youtube\.com|youtu\.be|t\.me|telegram\.me)[/?#]|$)', re.I)
+HOSTS = re.compile(r'^https?://(?!(?:[\w.-]*\.)?(?:youtube\.com|youtu\.be|t\.me|telegram\.me|drive\.google\.com|docs\.google\.com)[/?#]|$)', re.I)
 REPO = os.environ['GITHUB_REPOSITORY']
 TAG = 'media'
 MAP = 'media-map.json'
@@ -140,7 +140,15 @@ def main():
         subprocess.run(['gh', 'release', 'create', TAG, '--title', 'ملفات الشارات', '--notes',
                         'نسخ تلقائية من ملفات الشارات (Catbox) للتشغيل السريع. لا تحذف هذا الإصدار.'], check=True)
     links = sheet_links()
-    todo = [u for u in links if not (isinstance(mp.get(u), dict) and mp[u].get('v', 0) >= VER)]
+    import time
+    now = int(time.time())
+    # الروابط الفاشلة (ليست ملف وسائط) تُؤجَّل 12 ساعة حتى لا تُعاد كل 5 دقائق
+    def skip(u):
+        e = mp.get(u)
+        if not isinstance(e, dict): return False
+        if e.get('v', 0) >= VER: return True
+        return 'bad' in e and now - e['bad'] < 12 * 3600
+    todo = [u for u in links if not skip(u)]
     print(f'{len(links)} links, {len(todo)} to prepare')
     done = 0
     for url in todo:
@@ -152,9 +160,9 @@ def main():
             r = subprocess.run(['curl', '-fL', '--retry', '4', '--retry-delay', '5', '--max-time', '600', '--connect-timeout', '20',
                                 '-A', 'Mozilla/5.0', '-o', path, url])
             if r.returncode != 0 or not os.path.exists(path) or os.path.getsize(path) < 1024:
-                print('  download failed'); continue
+                print('  download failed'); mp[url] = {'bad': now}; save(mp); continue
             if not probe(path).get('streams'):
-                print('  not a media file, skipped'); continue
+                print('  not a media file, skipped'); mp[url] = {'bad': now}; save(mp); continue
             out, aname, thumb = prepare(path, name)
             if os.path.getsize(out) > MAX:
                 print('  too big, skipped'); continue
