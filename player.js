@@ -97,6 +97,8 @@
 .mp-actions .a i{color:var(--pc)}
 .mp-actions .off{display:none!important}
 .mp-actions .busy{opacity:.7;pointer-events:none}
+.mp-actions span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.mp-actions .busy span,.mp-actions a.busy span,.mp-actions button.busy span{font-size:.7rem!important;line-height:1.3}
 .mp-actions .fav{width:50px;padding:0;color:var(--muted)}
 .mp-actions .fav.on{color:#f43f5e}
 .mp-actions .share{width:50px;padding:0;color:var(--muted)}
@@ -189,7 +191,7 @@
 
   /* ---------- أزرار التحميل ---------- */
   function setButtons(kind) {
-    const mp4 = $('mpMp4'), mp3 = $('mpMp3'), file = blobUrl || orig(cur && cur.file);
+    const mp4 = $('mpMp4'), mp3 = $('mpMp3'), file = blobUrl || mirror(orig(cur && cur.file));
     const name = safeName(cur && cur.title);
     mp3.querySelector('span').textContent = 'تحميل MP3';
     mp3.classList.remove('busy'); mp3.removeAttribute('target'); delete mp3.dataset.convert;
@@ -256,6 +258,7 @@
     const label = btn.querySelector('span'), item = cur;
     const say = t => { if (cur === item && label) label.textContent = t; };
     if (/^blob:/.test(url)) { saveBlobUrl(url, name); toast('بدأ التحميل'); return; }
+    url = mirror(url);   // النسخة على GitHub تسمح بالتحميل المباشر، وقت الضغط (بعد تحميل قائمة النسخ)
     btn.classList.add('busy');
     try {
       say('جاري التحميل...');
@@ -265,16 +268,15 @@
       setTimeout(() => URL.revokeObjectURL(u), 60000);
       toast('تم التحميل ✓');
     } catch (e) {
-      // الموقع ما يسمح بالجلب: نفتح الملف وحده ليحفظه المستخدم من قائمة المتصفح
-      window.open(url, '_blank', 'noopener');
-      toast('من قائمة المتصفح (⋮) اختر «تنزيل» لحفظ الملف');
+      // ما نفتح صفحة الموقع المستضيف أبدًا (كات بوكس وغيره): نعرض رسالة فقط
+      toast('تعذّر التحميل، حاول مرة ثانية');
     } finally {
       btn.classList.remove('busy'); say(idle);
     }
   }
 
   async function convertToMp3(btn) {
-    const label = btn.querySelector('span'), item = cur, src = blobUrl || orig(item.file);
+    const label = btn.querySelector('span'), item = cur, src = blobUrl || mirror(orig(item.file));
     const say = t => { if (cur === item) label.textContent = t; };
     btn.classList.add('busy');
     try {
