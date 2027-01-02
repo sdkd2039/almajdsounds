@@ -258,7 +258,15 @@
     const label = btn.querySelector('span'), item = cur;
     const say = t => { if (cur === item && label) label.textContent = t; };
     if (/^blob:/.test(url)) { saveBlobUrl(url, name); toast('بدأ التحميل'); return; }
-    url = mirror(url);   // النسخة على GitHub تسمح بالتحميل المباشر، وقت الضغط (بعد تحميل قائمة النسخ)
+    url = mirror(url);   // النسخة على GitHub (وقت الضغط، بعد تحميل قائمة النسخ)
+    // نسخ GitHub ترسل ترويسة «attachment»: الرابط يحمّل الملف مباشرة ويبقى المستخدم في الصفحة
+    // (المتصفح لا يسمح بجلب GitHub عبر fetch، لذلك ما نجلبه)
+    if (/^https?:\/\/([\w.-]*\.)?(github\.com|githubusercontent\.com)\//.test(url)) {
+      const a = document.createElement('a'); a.href = url; a.download = name; a.rel = 'noopener';
+      document.body.appendChild(a); a.click(); a.remove();
+      toast('بدأ التحميل');
+      return;
+    }
     btn.classList.add('busy');
     try {
       say('جاري التحميل...');
