@@ -179,7 +179,8 @@
   let MIRROR = {};
   fetch('media-map.json?_=' + Math.floor(Date.now() / 6e5)).then(r => r.ok ? r.json() : {}).then(m => { MIRROR = m || {}; api.onMirror && api.onMirror(); }).catch(() => {});
   const mEntry = url => url && MIRROR[url.trim()];
-  const mirror = url => { const e = mEntry(url); return (typeof e === 'string' ? e : e && e.src) || url; };
+  // النسخة المضغوطة داخل الموقع أولًا (downloads/)، وإلا رابط GitHub
+  const mirror = url => { const e = mEntry(url); if (e && typeof e === 'object' && e.local_mp4) return e.local_mp4; return (typeof e === 'string' ? e : e && e.src) || url; };
   // orig: الرابط الأصلي (للتحميل والتحويل لـ MP3) · direct: الأسرع للتشغيل
   function orig(url) { const id = driveId(url); return id ? 'https://drive.google.com/uc?export=download&id=' + id : (url || ''); }
   function direct(url) { return driveId(url) ? orig(url) : mirror(orig(url)); }
@@ -261,7 +262,9 @@
     url = mirror(url);   // النسخة على GitHub (وقت الضغط، بعد تحميل قائمة النسخ)
     // نسخ GitHub ترسل ترويسة «attachment»: الرابط يحمّل الملف مباشرة ويبقى المستخدم في الصفحة
     // (المتصفح لا يسمح بجلب GitHub عبر fetch، لذلك ما نجلبه)
-    if (/^https?:\/\/([\w.-]*\.)?(github\.com|githubusercontent\.com)\//.test(url)) {
+    // ملفات من نفس الموقع (downloads/) أو من GitHub: الرابط يحمّل الملف مباشرة دون فتح صفحة أخرى
+    const sameSite = !/^[a-z]+:/i.test(url) || url.startsWith(location.origin);
+    if (sameSite || /^https?:\/\/([\w.-]*\.)?(github\.com|githubusercontent\.com)\//.test(url)) {
       const a = document.createElement('a'); a.href = url; a.download = name; a.rel = 'noopener';
       document.body.appendChild(a); a.click(); a.remove();
       toast('بدأ التحميل');
@@ -286,7 +289,7 @@
   // زر MP3 للفيديو: نفس طريقة MP4، ينزّل ملف الصوت الجاهز المنسوخ على GitHub (يُجهّز تلقائيًا)
   function convertToMp3(btn) {
     const item = cur;
-    const e3 = mEntry(item && item.file), m3 = e3 && e3.mp3;
+    const e3 = mEntry(item && item.file), m3 = e3 && (e3.local_mp3 || e3.mp3);
     if (!m3) { toast('ملف MP3 لهذه الشارة قيد التجهيز، جرّب بعد ساعات'); return; }
     const a = document.createElement('a');
     a.href = m3; a.download = safeName(item.title) + '.mp3'; a.rel = 'noopener';
