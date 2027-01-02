@@ -149,7 +149,7 @@ def main():
         out = None
         try:
             print('downloading', url, flush=True)
-            r = subprocess.run(['curl', '-fL', '--retry', '4', '--retry-delay', '5', '--max-time', '1800',
+            r = subprocess.run(['curl', '-fL', '--retry', '4', '--retry-delay', '5', '--max-time', '600', '--connect-timeout', '20',
                                 '-A', 'Mozilla/5.0', '-o', path, url])
             if r.returncode != 0 or not os.path.exists(path) or os.path.getsize(path) < 1024:
                 print('  download failed'); continue
