@@ -2,7 +2,7 @@
 """ينسخ ملفات الشارات من Catbox (وأي رابط مباشر بطيء) إلى إصدار "media" في المستودع،
 ويكتب media-map.json (الرابط الأصلي ← رابط النسخة على GitHub). المشغل يقرأ الملف ويشغّل النسخة السريعة تلقائيًا.
 ما تحتاج تعدل الشيت: أي رابط جديد في عمود «الملف» ينسخ في التشغيل التالي."""
-import csv, io, json, os, re, subprocess, sys, urllib.parse, urllib.request
+import csv, io, json, os, re, shutil, subprocess, sys, urllib.parse, urllib.request
 
 SHEET_ID = '1GqszYHCS6FRRXgvBi6xDnbE_eFyTVqYIRokjhQ2KQw0'
 SHEETS = ['العامة', 'مجد للأطفال', 'ماسة', 'بسمة', 'روضة', 'تغاريد', 'راديو دال', 'المطور']
@@ -37,6 +37,36 @@ def asset_name(url):
     base = re.sub(r'[^A-Za-z0-9._-]+', '_', base)
     host = urllib.parse.urlparse(url).netloc.split('.')[0]
     return f'{host}-{base}'
+
+DOWN = 'downloads'   # نسخ مضغوطة (≤ 20 ميغابايت) تُخدم من نفس الموقع
+LIMIT = 20 * 1024 * 1024
+
+def duration_h(path):
+    r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration:stream=codec_type,height', '-of', 'json', path], capture_output=True, text=True)
+    try: j = json.loads(r.stdout or '{}')
+    except Exception: j = {}
+    dur = float(j.get('format', {}).get('duration', 0) or 0)
+    h = next((x.get('height', 0) for x in j.get('streams', []) if x.get('codec_type') == 'video'), 0)
+    return dur, h
+
+def fit_video(src, dst):
+    """يضغط الفيديو إلى أقل من 20 ميغابايت: 1080p إذا تسمح الميزانية، وإلا 720p."""
+    dur, h = duration_h(src)
+    if dur <= 0: return False
+    if os.path.getsize(src) <= LIMIT and h <= 1080:
+        shutil.copy(src, dst); return True
+    vb = LIMIT * 8 / dur * 0.9 - 128000
+    H = 1080 if (vb >= 2500000 and h >= 1080) else 720
+    if vb < 900000: H = min(H, 720)
+    scale = f'scale=-2:{min(H, h) if h else H}'
+    for _ in range(3):
+        r = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-map', '0:v:0', '-map', '0:a:0?', '-vf', scale,
+                            '-c:v', 'libx264', '-preset', 'medium', '-b:v', str(int(vb)), '-maxrate', str(int(vb * 1.3)),
+                            '-bufsize', str(int(vb * 2)), '-pix_fmt', 'yuv420p', '-profile:v', 'high',
+                            '-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-movflags', '+faststart', dst])
+        if r.returncode == 0 and os.path.exists(dst) and os.path.getsize(dst) <= LIMIT: return True
+        vb *= 0.85
+    return False
 
 VER = 2   # ارفع الرقم لو تغيرت طريقة التجهيز عشان تنعاد كل الملفات
 THUMBS = 'media/thumbs'
@@ -91,6 +121,8 @@ def audio_pass(mp):
                 print('  mp3 failed', aname); continue
             subprocess.run(['gh', 'release', 'upload', TAG, up, '--clobber'], check=True)
             e['mp3'] = f'https://github.com/{REPO}/releases/download/{TAG}/{aname}'
+            os.makedirs(DOWN, exist_ok=True)
+            shutil.copy(up, os.path.join(DOWN, aname)); e['local_mp3'] = os.path.join(DOWN, aname)
             print('  mp3 ok', aname, flush=True)
             n += 1
             save(mp)
@@ -128,6 +160,11 @@ def main():
             subprocess.run(['gh', 'release', 'upload', TAG, up, '--clobber'], check=True)
             e = {'src': f'https://github.com/{REPO}/releases/download/{TAG}/{aname}', 'v': VER}
             if thumb: e['thumb'] = thumb
+            if aname.endswith('.mp4'):
+                os.makedirs(DOWN, exist_ok=True)
+                dst = os.path.join(DOWN, aname)
+                if fit_video(out, dst): e['local_mp4'] = dst
+                else: print('  could not fit 20MB', aname)
             print(f'  ok {os.path.getsize(up)//1024} KB', flush=True)
             mp[url] = e
             done += 1

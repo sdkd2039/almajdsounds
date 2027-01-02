@@ -26,10 +26,10 @@ jobs:
         run: python3 tools/mirror.py
       - name: حفظ الخريطة
         run: |
-          if [ -n "$(git status --porcelain media-map.json media)" ]; then
+          if [ -n "$(git status --porcelain media-map.json media downloads)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-            git add media-map.json media
+            git add media-map.json media downloads
             git commit -m "تحديث روابط الشارات المنسوخة"
             git pull --rebase -q || true
             git push
