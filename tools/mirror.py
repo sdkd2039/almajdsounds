@@ -158,7 +158,7 @@ def main():
         try:
             print('downloading', url, flush=True)
             r = subprocess.run(['curl', '-fL', '--retry', '4', '--retry-delay', '5', '--max-time', '600', '--connect-timeout', '20',
-                                '-A', 'Mozilla/5.0', '-o', path, url])
+                                '-A', 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36', '-H', 'Accept: video/mp4,video/*;q=0.9,*/*;q=0.8', '-H', 'Referer: ' + '/'.join(url.split('/')[:3]) + '/', '-o', path, url])
             if r.returncode != 0 or not os.path.exists(path) or os.path.getsize(path) < 1024:
                 print('  download failed'); mp[url] = {'bad': now}; save(mp); continue
             if not probe(path).get('streams'):
