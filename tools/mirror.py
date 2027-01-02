@@ -74,6 +74,31 @@ def prepare(path, name):
 def save(mp):
     json.dump(mp, open(MAP, 'w', encoding='utf-8'), ensure_ascii=False, indent=0, sort_keys=True)
 
+def audio_pass(mp):
+    """لكل فيديو منسوخ ما له MP3: نستخرج الصوت من ملف GitHub ونرفعه كأصل في الإصدار.
+    الزر ينزّل هذا الملف مباشرة (بدون جلب من المتصفح)."""
+    n = 0
+    for url, e in list(mp.items()):
+        if n >= 60: break
+        if not isinstance(e, dict) or not e.get('src') or e.get('mp3'): continue
+        if not e['src'].lower().split('?')[0].endswith('.mp4'): continue
+        base = os.path.splitext(os.path.basename(e['src']))[0]
+        aname = base + '.mp3'
+        up = os.path.join('/tmp', 'up', aname); os.makedirs(os.path.dirname(up), exist_ok=True)
+        try:
+            r = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', e['src'], '-vn', '-c:a', 'libmp3lame', '-b:a', '128k', up])
+            if r.returncode != 0 or not os.path.exists(up) or os.path.getsize(up) < 1024:
+                print('  mp3 failed', aname); continue
+            subprocess.run(['gh', 'release', 'upload', TAG, up, '--clobber'], check=True)
+            e['mp3'] = f'https://github.com/{REPO}/releases/download/{TAG}/{aname}'
+            print('  mp3 ok', aname, flush=True)
+            n += 1
+            save(mp)
+        except Exception as ex:
+            print('  mp3 error:', ex)
+        finally:
+            if os.path.exists(up): os.remove(up)
+
 def main():
     mp = {}
     if os.path.exists(MAP):
@@ -112,6 +137,8 @@ def main():
         finally:
             for f in (path, out):
                 if f and os.path.exists(f): os.remove(f)
+    save(mp)
+    audio_pass(mp)
     save(mp)
     print('prepared', done)
 

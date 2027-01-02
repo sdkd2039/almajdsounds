@@ -283,40 +283,15 @@
     }
   }
 
-  async function convertToMp3(btn) {
-    const label = btn.querySelector('span'), item = cur, src = blobUrl || mirror(orig(item.file));
-    const say = t => { if (cur === item) label.textContent = t; };
-    btn.classList.add('busy');
-    try {
-      say('جاري التجهيز...');
-      const [blob] = await Promise.all([fetchBlob(src, p => say('جاري التجهيز ' + Math.round(p * 100) + '%')), loadLame()]);
-      const buf = await blob.arrayBuffer();
-      say('جاري استخراج الصوت...');
-      const AC = window.AudioContext || window.webkitAudioContext;
-      const ctx = new AC();
-      const audio = await new Promise((ok, no) => ctx.decodeAudioData(buf, ok, no));
-      ctx.close && ctx.close();
-      const chs = Math.min(2, audio.numberOfChannels), rate = audio.sampleRate;
-      const enc = new lamejs.Mp3Encoder(chs, rate, 128);
-      const toI16 = f => { const o = new Int16Array(f.length); for (let i = 0; i < f.length; i++) { const v = Math.max(-1, Math.min(1, f[i])); o[i] = v < 0 ? v * 32768 : v * 32767; } return o; };
-      const L = toI16(audio.getChannelData(0)), R = chs > 1 ? toI16(audio.getChannelData(1)) : null;
-      const out = [], step = 1152, total = L.length;
-      for (let i = 0, n = 0; i < total; i += step, n++) {
-        const d = R ? enc.encodeBuffer(L.subarray(i, i + step), R.subarray(i, i + step)) : enc.encodeBuffer(L.subarray(i, i + step));
-        if (d.length) out.push(new Uint8Array(d));
-        if (n % 400 === 0) { say('جاري التحويل ' + Math.round(i / total * 100) + '%'); await new Promise(r => setTimeout(r)); }
-      }
-      const end = enc.flush(); if (end.length) out.push(new Uint8Array(end));
-      const url = URL.createObjectURL(new Blob(out, { type: 'audio/mpeg' }));
-      const a = document.createElement('a'); a.href = url; a.download = safeName(item.title) + '.mp3';
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-      toast('تم تجهيز ملف MP3');
-    } catch (e) {
-      toast('تعذر استخراج الصوت من هذا الملف');
-    } finally {
-      btn.classList.remove('busy'); say('تحميل MP3');
-    }
+  // زر MP3 للفيديو: نفس طريقة MP4، ينزّل ملف الصوت الجاهز المنسوخ على GitHub (يُجهّز تلقائيًا)
+  function convertToMp3(btn) {
+    const item = cur;
+    const e3 = mEntry(item && item.file), m3 = e3 && e3.mp3;
+    if (!m3) { toast('ملف MP3 لهذه الشارة قيد التجهيز، جرّب بعد ساعات'); return; }
+    const a = document.createElement('a');
+    a.href = m3; a.download = safeName(item.title) + '.mp3'; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+    toast('بدأ التحميل');
   }
 
   function toast(t) { const el = $('mpToast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 1800); }
